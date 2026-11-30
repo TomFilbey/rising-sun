@@ -395,6 +395,8 @@
   #sheetBox .shelp{margin:0;font-size:13px;color:var(--ink-3)}
   .pending.warnbar{background:#fde8e4;border-color:#e3a093;color:#4a1c14}
   [data-theme="night"] .pending.warnbar{background:#3a2420;border-color:#7a3a30;color:#f5dcd6}
+  #passBox .pbx{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink-2);font-size:14px;cursor:pointer;line-height:1}
+  #passBox .pbx:hover{color:var(--ink);border-color:var(--ink-3)}
   #passBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px}
   /* ---------- clear data dialog ---------- */
   #clearBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px;width:min(560px,100%);display:flex;flex-direction:column;gap:12px}
@@ -1251,10 +1253,14 @@ function saveWorking(games){ try{ localStorage.setItem(WORK_KEY, JSON.stringify(
 // the sheet (and the local copy cleared once that works). If the sheet write fails, the edits stay here and
 // the yellow banner offers "Save to sheet" again.
 async function persist(list, { force=false, fromBanner=false }={}){
+  const before = localStorage.getItem(WORK_KEY);   // restored if the save is cancelled
   if(!saveWorking(list)) return { ok:false, message:"This browser is out of storage space. Download battles.json, then try again." };
   if(!SHEET.active) return { ok:true };
   const res = await sheetWrite(list, force, fromBanner);
-  if(res.cancelled) return { ok:false, kept:true, cancelled:true };
+  if(res.cancelled){
+    try{ if(before===null) localStorage.removeItem(WORK_KEY); else localStorage.setItem(WORK_KEY, before); }catch(e){}
+    return { ok:false, cancelled:true };
+  }
   if(res.ok){ clearWorking(); sessionStorage.setItem("rs-flash", "✔ Saved to the Google Sheet."); return { ok:true }; }
   if(res.skipped){ sessionStorage.setItem("rs-flash", "✔ Saved in this browser only. It isn't in the Google Sheet yet."); sessionStorage.setItem("rs-sheet-local", "1"); return { ok:false, kept:true }; }
   sessionStorage.setItem("rs-sheet-msg", res.message || "Couldn't save to the sheet.");
@@ -1263,7 +1269,7 @@ async function persist(list, { force=false, fromBanner=false }={}){
 }
 async function sheetWrite(list, force, fromBanner){
   let key = sheetPass();
-  if(!key){ key = await askPassphrase(fromBanner); if(!key) return fromBanner ? { ok:false, cancelled:true } : { ok:false, skipped:true }; }
+  if(!key){ key = await askPassphrase(fromBanner); if(key===null) return { ok:false, cancelled:true }; if(!key) return { ok:false, skipped:true }; }
   const res = await sheetCall(SHEET.url, { action:"write", key, games:list.map(cleanBattle), baseVersion:SHEET.version, force:!!force }, 45000);
   if(res.error==="passphrase") localStorage.removeItem(SHEET_PASS);
   return res;
@@ -1272,12 +1278,14 @@ async function sheetWrite(list, force, fromBanner){
 function askPassphrase(fromBanner){
   return new Promise(resolve=>{
     const box=document.createElement("div"); box.className="lightbox"; box.id="passBox"; box.setAttribute("role","dialog"); box.setAttribute("aria-label","Sheet passphrase");
-    box.innerHTML=`<form class="cbx"><b class="serif" style="font-size:19px">Save to the Google Sheet?</b><p style="margin:0;color:var(--ink-2);font-size:14px">Enter the group's passphrase to add this to the shared Google Sheet, so everyone sees it. Ask Tom if you don't have it; it's remembered on this device.</p>${fromBanner?"":`<p style="margin:0;color:var(--ink-2);font-size:14px"><b>No passphrase?</b> That's fine. Save in this browser only: you'll still see it in your stats, and you can add it to the sheet later from the yellow banner.</p>`}<input type="password" autocomplete="current-password" aria-label="Passphrase" placeholder="${fromBanner?"Passphrase":"Passphrase (optional)"}" style="font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghost" data-x style="margin-top:0">${fromBanner?"Cancel":"Save in this browser only"}</button><button type="submit" class="primary sm">Save to sheet</button></div></form>`;
+    box.innerHTML=`<form class="cbx" style="position:relative"><button type="button" class="pbx" data-cancel aria-label="Cancel" title="Cancel">✕</button><b class="serif" style="font-size:19px;padding-right:36px">Save to the Google Sheet?</b><p style="margin:0;color:var(--ink-2);font-size:14px">Enter the group's passphrase to add this to the shared Google Sheet, so everyone sees it. Ask Tom if you don't have it; it's remembered on this device.</p>${fromBanner?"":`<p style="margin:0;color:var(--ink-2);font-size:14px"><b>No passphrase?</b> That's fine. Save in this browser only: you'll still see it in your stats, and you can add it to the sheet later from the yellow banner.</p>`}<input type="password" autocomplete="current-password" aria-label="Passphrase" placeholder="${fromBanner?"Passphrase":"Passphrase (optional)"}" style="font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"><div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="ghost" data-cancel style="margin-top:0;margin-right:auto">Cancel</button>${fromBanner?"":`<button type="button" class="ghost" data-local style="margin-top:0">Save in this browser only</button>`}<button type="submit" class="primary sm">Save to sheet</button></div></form>`;
     document.body.appendChild(box);
     const inp=box.querySelector("input"), done=v=>{ box.remove(); resolve(v); };
     box.querySelector("form").onsubmit=e=>{ e.preventDefault(); const v=inp.value.trim(); if(v){ localStorage.setItem(SHEET_PASS, v); done(v); } };
-    box.querySelector("[data-x]").onclick=()=>done("");
-    box.addEventListener("keydown",e=>{ if(e.key==="Escape") done(""); });
+    box.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>done(null));
+    const local=box.querySelector("[data-local]"); if(local) local.onclick=()=>done("");
+    box.addEventListener("click",e=>{ if(e.target===box) done(null); });
+    box.addEventListener("keydown",e=>{ if(e.key==="Escape") done(null); });
     inp.focus();
   });
 }
@@ -2459,6 +2467,7 @@ renderHonor();
     const submitBtn=form.querySelector("button[type=submit]"); submitBtn.disabled=true;
     if(SHEET.active){ msg.className="fmsg"; msg.textContent="Saving to the Google Sheet…"; }
     const res=await persist([...GAMES, battle]);
+    if(res.cancelled){ submitBtn.disabled=false; msg.className="fmsg"; msg.textContent="Not saved. The battle is still in the form."; return; }
     if(!res.ok && !res.kept){ submitBtn.disabled=false; msg.className="fmsg err"; msg.textContent=res.message; return; }
     location.hash="battle-"+(GAMES.length+1); location.reload();
   });
@@ -2547,7 +2556,7 @@ function openClearBox(){
       }
       if(b.dataset.clear==="fresh"){
         if(!confirm(SHEET.active ? `Remove all ${GAMES.length} battles from the Google Sheet? Everyone will see an empty page. Download battles.json first if you want a copy.` : `Remove all ${GAMES.length} battles? You can still press Undo all in the yellow banner until you download battles.json.`)) return;
-        persist([]).then(res=>{ if(!res.ok && !res.kept){ toast(res.message); return; } location.hash="stats"; location.reload(); });
+        persist([]).then(res=>{ if(res.cancelled) return; if(!res.ok && !res.kept){ toast(res.message); return; } location.hash="stats"; location.reload(); });
       }
     });
     document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !box.hidden) box.hidden=true; });
@@ -2632,7 +2641,7 @@ function loadBackup(file, onError){
     let list; try{ list=JSON.parse(t); if(list && Array.isArray(list.games)) list=list.games; }catch(e){ list=null; }
     if(!Array.isArray(list) || !list.length || !list.every(g=>g && Array.isArray(g.results))){ onError("That file isn't a battles.json from this page."); return; }
     if(!confirm(`Replace the battles ${SHEET.active?"in the Google Sheet":"on this page"} with the ${list.length} battles in that file?`)) return;
-    persist(list).then(res=>{ if(!res.ok && !res.kept){ onError(res.message); return; } location.reload(); });
+    persist(list).then(res=>{ if(res.cancelled) return; if(!res.ok && !res.kept){ onError(res.message); return; } location.reload(); });
   });
 }
 (function(){
@@ -2807,6 +2816,7 @@ function loadBackup(file, onError){
     saveBtn.disabled=true;
     if(SHEET.active){ msg.className="fmsg"; msg.textContent="Saving to the Google Sheet…"; }
     const res=await persist(draft);
+    if(res.cancelled){ saveBtn.disabled=false; msg.className="fmsg"; msg.textContent="Not saved. Your edits are still here."; return; }
     if(!res.ok && !res.kept){ saveBtn.disabled=false; msg.className="fmsg err"; msg.textContent=res.message; return; }
     dirty=false; location.hash="ledger"; location.reload();
   };
