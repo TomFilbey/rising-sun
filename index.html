@@ -188,7 +188,6 @@
   /* ---------- record-a-battle form ---------- */
   .recordbtn{display:inline-block;margin-top:22px;color:#f6efe0;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(251,246,234,.35);padding:7px 16px;border-radius:22px;animation:fadeUp .8s ease 2.9s both}
   .recordbtn:hover{background:rgba(251,246,234,.12)}
-  #battleForm{max-width:860px}
   .fh{font-size:18px;margin:20px 0 8px}
   .fld{display:flex;flex-direction:column;gap:4px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);font-weight:600}
   .fgrid{display:flex;gap:16px;flex-wrap:wrap}
@@ -196,7 +195,7 @@
   #battleForm input:focus,#battleForm select:focus,#battleForm textarea:focus{outline:2px solid var(--sun);outline-offset:0;border-color:transparent}
   #battleForm .bad{border-color:#b3261e;background:rgba(179,38,30,.06)}
   .ptable{display:flex;flex-direction:column;gap:6px}
-  .phead,.prow{display:grid;grid-template-columns:28px 1fr 100px 160px 128px 36px;gap:8px;align-items:center}
+  .phead,.prow{display:grid;grid-template-columns:28px 1fr 120px 200px 128px 36px;gap:8px;align-items:center}
   .phead span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);font-weight:600}
   .bstep{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:20px;background:var(--card);overflow:hidden;width:max-content}
   .bstep button{font:inherit;border:0;background:none;cursor:pointer;color:var(--ink-2);padding:7px 10px}
@@ -855,7 +854,7 @@
 <div class="screen" data-screen="record" hidden>
   <section id="recordSec">
     <h2 class="serif">Record a Battle <small>記録</small></h2>
-    <p class="lede">Fill in the battle and press <b>Record battle</b>. Every chart, rating and award updates right away. New battles are kept <b>in this browser</b> until you download <b>battles.json</b> from the yellow banner and send it to <b>Tom</b>.</p>
+    <p class="lede">Add each warlord's points and clan, then press <b>Record battle</b>. The ratings, awards and charts update right away.</p>
     <form id="battleForm" novalidate>
       <div class="fgrid">
         <label class="fld">Date<input type="date" name="date" required></label>
