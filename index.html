@@ -579,6 +579,11 @@
   .loadfail code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:4px}
   .loadfail .lfpick{margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .loadfail .lferr{color:#b23a2b;font-weight:600}
+  .loadfail .lfsheet{margin-top:16px;padding-top:12px;border-top:1px dashed #c9a96a}
+  .loadfail .lfpick button.ghost{margin-top:0}
+  .loadfail .lfor{color:#6b5d48;font-size:14px}
+  .loadfail #lfUrl{flex:1 1 280px;min-width:0;padding:7px 10px;border:1px solid #c9a96a;border-radius:8px;font:inherit;font-size:14px;background:#fff;color:#1d1a16}
+  .loadfail button.filebtn{cursor:pointer;font:inherit;font-weight:600;padding:7px 14px;border-radius:999px;border:1px solid var(--bar)}
   .loadfail .filebtn{background:var(--bar);border-color:var(--bar);color:#fff;font-weight:600}
   .lede{color:var(--ink-2);margin:0 0 18px;max-width:820px}
   #recordSec .lede,#ledgerSec .lede{max-width:none}   /* these screens are full-width forms, so the intro spans them too */
@@ -1109,8 +1114,23 @@ if(!BUILTIN_GAMES){
   document.querySelector("main").insertAdjacentHTML("afterbegin", `<div class="loadfail" role="alert"><b>The battles couldn't be loaded.</b> ${fromFile
     ? "This page was opened straight from a file, so the browser won't read <code>data/battles.json</code> by itself. Choose the file below (it's in the <code>data</code> folder next to <code>index.html</code>), or run <code>node tools/serve.mjs</code>."
     : "Check your connection and refresh. If it keeps happening, <code>data/battles.json</code> may be missing or broken (run <code>node tools/check.mjs</code>). You can also choose a copy of the file below."}
-    <div class="lfpick"><label class="filebtn">📂 Choose battles.json<input type="file" accept=".json,application/json" hidden></label><span class="lferr"></span></div></div>`);
+    <div class="lfpick"><label class="filebtn">📂 Choose battles.json<input type="file" accept=".json,application/json" hidden></label><span class="lferr"></span></div>
+    <div class="lfsheet"><b>Or load the battles from a Google Sheet.</b>${SHEET.error ? ` <span class="lferr">The sheet didn't load: ${escHtml(SHEET.error)}</span>` : ""}
+      <div class="lfpick">${groupSheet && SHEET.url !== groupSheet ? `<button type="button" class="filebtn" id="lfGroup">🔗 Use our group's sheet</button><span class="lfor">or</span>` : SHEET.error ? `<button type="button" class="filebtn" id="lfRetry">↻ Try the sheet again</button><span class="lfor">or</span>` : ""}
+        <input type="url" id="lfUrl" placeholder="Paste a script link: https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"><button type="button" class="ghost" id="lfConnect">Connect</button><span class="lferr" id="lfSheetErr"></span></div></div></div>`);
   const box = document.querySelector("main .loadfail");
+  const lfGroup = box.querySelector("#lfGroup"), lfRetry = box.querySelector("#lfRetry");
+  if(lfGroup) lfGroup.onclick = ()=>{ localStorage.removeItem(SHEET_CONN); sessionStorage.setItem("rs-flash","🔗 Connected to the group's Google Sheet."); location.reload(); };
+  if(lfRetry) lfRetry.onclick = ()=>location.reload();
+  box.querySelector("#lfConnect").onclick = async ()=>{
+    const url = box.querySelector("#lfUrl").value.trim(), err = box.querySelector("#lfSheetErr");
+    if(!url){ err.textContent = "Paste the script link first."; return; }
+    err.textContent = "Checking…";
+    const res = await sheetCall(url, { action:"read" });
+    if(!res.ok || !isBattleList(res.games)){ err.textContent = res.message || "The sheet didn't answer."; return; }
+    localStorage.setItem(SHEET_CONN, JSON.stringify({url}));
+    sessionStorage.setItem("rs-flash","🔗 Connected to the Google Sheet."); location.reload();
+  };
   BUILTIN_GAMES = await new Promise(resolve=>{
     box.querySelector("input").onchange = async ev=>{
       const f = ev.target.files[0]; if(!f) return;
