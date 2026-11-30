@@ -1254,7 +1254,7 @@ if(!localStorage.getItem(INTRO_KEY) && !OWN && !(SHEET.active && sheetPass())){
       <h2 class="serif">Welcome to the Scroll of Honor</h2>
       <p>These are our group's ${GAMES.length} battles, loaded from ${where}. How would you like to use the page?</p>
       <div class="ich">
-        ${groupSheet ? `<button type="button" class="ico" data-intro="sheet"><b>🔗 Connect to our private sheet</b><span>Enter the group's passphrase so the battles you record are saved for everyone.</span></button>` : ""}
+        ${groupSheet ? `<button type="button" class="ico" data-intro="sheet"><b>🔗 Connect to our private sheet</b><span>The most accurate, up-to-date battles. The passphrase is only needed to save new battles.</span></button>` : ""}
         <button type="button" class="ico" data-intro="default"><b>👀 Continue with the default</b><span>Browse the stats. Anything you record is saved in this browser only${SHEET.active?" until you add the passphrase":""}.</span></button>
         <button type="button" class="ico" data-intro="fresh"><b>🗑 Start fresh with my own battles</b><span>An empty scoreboard for your own group, kept in this browser. The group's battles aren't changed.</span></button>
       </div></div>`);
