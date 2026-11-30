@@ -15,7 +15,7 @@ file when it opens.
 ## Recording a new battle
 
 1. Open the page and go to **⚔ Record a Battle**. Fill in each warlord's name, points and clan, plus the
-   4 Kami, monster packs, any betrayals (tap 🗡), an optional board photo, and notes.
+   4 Kami, monster packs, any betrayals (tap 🗡), and notes.
 2. Press **Record battle**. The battle shows up everywhere right away, but only in *your* browser.
 3. A yellow banner then offers **⬇ Download battles.json**.
 4. On GitHub, open the `data` folder → **Add file → Upload files**, drag in `battles.json`, and

@@ -228,20 +228,14 @@
   .savedtag{display:inline-block;font-size:11px;background:#eda100;color:#1d1a16;border-radius:10px;padding:1px 8px;margin-left:6px;font-weight:700}
   .game:target{outline:3px solid var(--sun);outline-offset:3px}
 
-  /* ---------- battle photos ---------- */
-  .game .ph{display:block;width:100%;border:0;padding:0;margin:0 0 8px;background:none;cursor:zoom-in;border-radius:8px;overflow:hidden}
-  .game .ph img{display:block;width:100%;height:150px;object-fit:cover;transition:transform .3s}
-  .game .ph:hover img{transform:scale(1.03)}
+  /* ---------- pop-up dialog (copy box) ---------- */
   .lightbox{position:fixed;inset:0;z-index:50;background:rgba(10,8,6,.88);display:flex;align-items:center;justify-content:center;padding:24px}
   .lightbox[hidden]{display:none}
   .lightbox img{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
   .lightbox .lbx{position:absolute;top:14px;right:16px;font-size:22px;color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:50%;width:42px;height:42px;cursor:pointer}
-  .photoin{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .phprev{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-3)}
   .phprev img{height:56px;border-radius:6px;border:1px solid var(--line)}
   .phprev .x{border:0;background:none;cursor:pointer;color:var(--ink-3);font-size:15px}
-  table.ledger .lph{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:12px}
-  table.ledger .lph img{height:34px;border-radius:4px;border:1px solid var(--line)}
   table.ledger .filelink{cursor:pointer;font-size:12px}
 
   /* ---------- starting order & trust ---------- */
@@ -517,7 +511,6 @@
     .honorwrap,.elowrap{gap:12px}
     .order .step{min-width:60px;padding:8px 4px 6px}
     .order .arrow{display:none}
-    .game .ph img{height:130px}
   }
 
   @media (prefers-reduced-motion:reduce){
@@ -861,8 +854,6 @@
         <label class="fld" style="margin-top:8px">Anything else (comma separated)<input type="text" name="otherCards" placeholder="e.g. Kami Unbound"></label>
       </details>
 
-      <h3 class="serif fh">Battle photo <span style="font:400 13px Segoe UI,system-ui,sans-serif;color:var(--ink-3)">(optional)</span></h3>
-      <div class="photoin"><label class="ghost filebtn">📷 Add a photo of the board<input type="file" name="photo" accept="image/*" hidden></label><span class="phprev" id="photoPrev"></span></div>
 
       <h3 class="serif fh">Notes</h3>
       <textarea name="note" rows="3" placeholder="e.g. Stephen kingmakes Tom · Bryan gave up in Autumn"></textarea>
@@ -1055,7 +1046,6 @@ function cleanBattle(g){
   o.results=(g.results||[]).map(([n,s,c,bt])=>{ const row=[plain(n), typeof s==="number"&&isFinite(s)?s:null, plain(c)||null]; if(typeof bt==="number"&&isFinite(bt)) row.push(bt); return row; });   // 4th value: Betray Mandates played (absent = not tracked)
   o.kami=(g.kami||[]).map(plain).filter(Boolean);
   o.cards=(g.cards||[]).map(plain).filter(Boolean);
-  if(typeof g.photo==="string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(g.photo)) o.photo=g.photo;   // optional board photo, stored inline
   return o;
 }
 // a working copy only applies to the exact data it was made from
@@ -1066,7 +1056,7 @@ function loadWorking(){
   try{ const w=JSON.parse(localStorage.getItem(WORK_KEY)||"null"); if(w && (w.base===BASE || w.base===LEGACY_BASE) && Array.isArray(w.games)) return w.games; }catch(e){}
   return null;
 }
-// returns false when the browser has no room left (usually because of photos)
+// returns false when the browser has no room left
 function saveWorking(games){ try{ localStorage.setItem(WORK_KEY, JSON.stringify({ base:BASE, games:games.map(cleanBattle) })); return true; }catch(e){ return false; } }
 function clearWorking(){ localStorage.removeItem(WORK_KEY); }
 // carry over battles recorded with the earlier version of the form
@@ -1835,7 +1825,7 @@ document.getElementById("games").innerHTML = GAMES.map(g=>{
     return `<li><span class="pl">${r.place??"–"}</span>${r.clan?mon(r.clan,22).replace("<svg",'<svg class="mon"'):'<svg class="mon" viewBox="0 0 10 10"></svg>'}<span class="nm">${r.name}${r.place===1?`<span class="hanko" title="Victory">勝</span>`:""}${r.clan?` <span style="color:#8a8279;font-size:12px">· ${r.clan}</span>`:""}</span><span class="sc">${r.score??"?"}</span><span class="de">${ds}</span></li>`;
   }).join("");
   const extra = g.partial==="unknownField" ? `<li><span class="nm" style="color:#8a8279">+ ${g.size-1} unrecorded players</span></li>` : "";
-  return `<div class="game" id="battle-${g.n}"><div class="hd"><b class="serif">Battle ${g.n}${g.saved?`<span class="savedtag" title="Saved in this browser only. Download battles.json to keep it.">NEW</span>`:""}</b><span>${g.size} players${g.date?" · "+g.date:""}</span></div><ol>${rows}${extra}</ol><div class="ft">${g.photo?`<button type="button" class="ph" data-photo="${g.n}" aria-label="Open battle ${g.n} photo"><img src="${g.photo}" alt="Battle ${g.n} board"></button>`:""}${g.note?`<div class="note">${g.note}</div>`:""}${g.kami.length?`<div><b>Kami:</b> ${g.kami.map(k=>chip(k)).join("")}</div>`:""}${g.cards.length?`<div><b>Cards / Expansions:</b> ${g.cards.map(k=>chip(k)).join("")}</div>`:""}<button type="button" class="copyb" data-copy-battle="${g.n}" title="Copy this battle as text to paste in a chat">📋 Copy as text</button></div></div>`;
+  return `<div class="game" id="battle-${g.n}"><div class="hd"><b class="serif">Battle ${g.n}${g.saved?`<span class="savedtag" title="Saved in this browser only. Download battles.json to keep it.">NEW</span>`:""}</b><span>${g.size} players${g.date?" · "+g.date:""}</span></div><ol>${rows}${extra}</ol><div class="ft">${g.note?`<div class="note">${g.note}</div>`:""}${g.kami.length?`<div><b>Kami:</b> ${g.kami.map(k=>chip(k)).join("")}</div>`:""}${g.cards.length?`<div><b>Cards / Expansions:</b> ${g.cards.map(k=>chip(k)).join("")}</div>`:""}<button type="button" class="copyb" data-copy-battle="${g.n}" title="Copy this battle as text to paste in a chat">📋 Copy as text</button></div></div>`;
 }).join("");
 
 /* hero rays */
@@ -2144,17 +2134,7 @@ renderHonor();
   const checks=(id,list,name)=>document.getElementById(id).innerHTML=list.map(c=>`<label><input type="checkbox" name="${name}" value="${esc(c)}">${esc(c)}</label>`).join("");
   checks("monsterChecks",MONSTERS,"monster"); checks("cardChecks",CARDSETS,"cardset");
 
-  // optional board photo: shrunk in the browser before it's stored
-  let pendingPhoto=null;
-  const photoIn=form.querySelector('[name=photo]'), photoPrev=document.getElementById("photoPrev");
-  photoIn.addEventListener("change",()=>{
-    const f=photoIn.files[0]; if(!f) return;
-    photoPrev.textContent="Shrinking photo…";
-    photoFromFile(f).then(url=>{ pendingPhoto=url; photoPrev.innerHTML=`<img src="${url}" alt="Board photo preview"><span>${Math.round(url.length*0.75/1024)} KB</span><button type="button" class="x" id="photoClear" aria-label="Remove photo">✕</button>`;
-      document.getElementById("photoClear").onclick=()=>{ pendingPhoto=null; photoPrev.innerHTML=""; photoIn.value=""; }; })
-      .catch(()=>{ pendingPhoto=null; photoPrev.textContent="That file couldn't be read as a photo."; });
-  });
-  function resetForm(){ rowsEl.innerHTML=""; for(let i=0;i<5;i++) addRow(); const t=new Date(); form.date.value=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; msg.className="fmsg"; msg.innerHTML=""; pendingPhoto=null; photoPrev.innerHTML=""; photoIn.value=""; }
+  function resetForm(){ rowsEl.innerHTML=""; for(let i=0;i<5;i++) addRow(); const t=new Date(); form.date.value=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; msg.className="fmsg"; msg.innerHTML=""; }
   form.addEventListener("reset",()=>setTimeout(resetForm,0));
   resetForm();
 
@@ -2196,8 +2176,7 @@ renderHonor();
     };
     const note=plain(form.note.value); if(note) battle.note=note;
     battle.results=battle.results.map(([n,s,c,bt])=>[plain(n),s,c,bt]); battle.kami=battle.kami.map(plain); battle.cards=battle.cards.map(plain).filter(Boolean);
-    if(pendingPhoto) battle.photo=pendingPhoto;
-    if(!saveWorking([...GAMES, battle])){ msg.className="fmsg err"; msg.textContent="This browser is out of storage space (photos take the most room). Remove the photo or some older photos, or download battles.json first."; return; }
+    if(!saveWorking([...GAMES, battle])){ msg.className="fmsg err"; msg.textContent="This browser is out of storage space. Download battles.json, then try again."; return; }
     location.hash="battle-"+(GAMES.length+1); location.reload();
   });
 })();
@@ -2205,36 +2184,6 @@ renderHonor();
 /* =========================================================
    SHARED: download battles.json / CSV, loading a file, "unsaved changes" banner
    ========================================================= */
-// shrink a photo to at most 1400px on its long edge and re-encode as JPEG (aim: under ~400 KB)
-function photoFromFile(file){
-  return new Promise((resolve,reject)=>{
-    if(!file || !/^image\//.test(file.type)) return reject(new Error("not an image"));
-    const img=new Image(), url=URL.createObjectURL(file);
-    img.onload=()=>{
-      URL.revokeObjectURL(url);
-      const MAX=1400, k=Math.min(1, MAX/Math.max(img.naturalWidth,img.naturalHeight));
-      const c=document.createElement("canvas"); c.width=Math.round(img.naturalWidth*k); c.height=Math.round(img.naturalHeight*k);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      let q=0.75, out=c.toDataURL("image/jpeg",q);
-      while(out.length>550000 && q>0.4){ q-=0.1; out=c.toDataURL("image/jpeg",q); }
-      resolve(out);
-    };
-    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error("unreadable")); };
-    img.src=url;
-  });
-}
-// full-size photo viewer
-(function(){
-  const box=document.createElement("div"); box.className="lightbox"; box.hidden=true; box.setAttribute("role","dialog"); box.setAttribute("aria-label","Battle photo");
-  box.innerHTML=`<img alt=""><button type="button" class="lbx" aria-label="Close">✕</button>`; document.body.appendChild(box);
-  const close=()=>{ box.hidden=true; box.querySelector("img").src=""; };
-  document.addEventListener("click",e=>{
-    const t=e.target.closest(".ph[data-photo]");
-    if(t){ const g=GAMES[+t.dataset.photo-1]; if(g&&g.photo){ box.querySelector("img").src=g.photo; box.querySelector("img").alt=`Battle ${g.n} board`; box.hidden=false; box.querySelector(".lbx").focus(); } return; }
-    if(!box.hidden && (e.target===box || e.target.closest(".lbx"))) close();
-  });
-  document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !box.hidden) close(); });
-})();
 function downloadFile(name,text,type){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500); }
 // one battle per line, same layout as data/battles.json, so GitHub shows tidy diffs
 function battlesJson(){
@@ -2378,7 +2327,7 @@ function loadBackup(file, onError){
         if(ri===0){
           h+=`<td class="l" rowspan="${n}"><textarea class="c" data-f="kami" rows="2" placeholder="Kami, comma separated" aria-label="Kami">${esc(b.kami.join(", "))}</textarea></td>`;
           h+=`<td class="l" rowspan="${n}"><textarea class="c" data-f="cards" rows="2" placeholder="Card sets, comma separated" aria-label="Cards and monsters">${esc(b.cards.join(", "))}</textarea></td>`;
-          h+=`<td class="l" rowspan="${n}"><textarea class="c note" data-f="note" rows="2" placeholder="Notes" aria-label="Notes">${esc(b.note)}</textarea><div class="lph">${b.photo?`<img src="${b.photo}" alt="Battle ${bi+1} photo">`:""}<label class="x filelink">📷 ${b.photo?"Replace":"Add photo"}<input type="file" accept="image/*" data-photo-in hidden></label>${b.photo?`<button type="button" class="x danger" data-act="rmphoto">Remove</button>`:""}</div></td>`;
+          h+=`<td class="l" rowspan="${n}"><textarea class="c note" data-f="note" rows="2" placeholder="Notes" aria-label="Notes">${esc(b.note)}</textarea></td>`;
         }
         h+=`<td class="act">${b.results.length>1?`<button type="button" class="x" data-act="rmrow" title="Remove this warlord">✕</button>`:""}${ri===0?`<button type="button" class="x" data-act="addrow" title="Add a warlord">＋</button><button type="button" class="x" data-copy-battle="${bi+1}" title="Copy this battle as text">📋</button><button type="button" class="x danger" data-act="rmbattle" title="Delete this battle">🗑</button>`:""}</td>`;
         h+=`</tr>`;
@@ -2415,17 +2364,8 @@ function loadBackup(file, onError){
     const bi=+btn.closest("tbody").dataset.b, ri=+btn.closest("tr").dataset.r, b=draft[bi];
     if(btn.dataset.act==="rmrow") b.results.splice(ri,1);
     if(btn.dataset.act==="addrow") b.results.push(["",null,null]);
-    if(btn.dataset.act==="rmphoto") delete b.photo;
     if(btn.dataset.act==="rmbattle"){ if(!confirm(`Delete battle ${bi+1}? (You can still Discard edits before saving.)`)) return; draft.splice(bi,1); }
     setDirty(); render();
-  });
-  // photos: add / replace / remove from the ledger
-  table.addEventListener("change",ev=>{
-    const inp=ev.target; if(!inp.matches('input[type=file][data-photo-in]')) return;
-    const bi=+inp.closest("tbody").dataset.b, f=inp.files[0]; if(!f) return;
-    msg.className="fmsg"; msg.textContent="Shrinking photo…";
-    photoFromFile(f).then(url=>{ draft[bi].photo=url; setDirty(); render(); })
-      .catch(()=>{ msg.className="fmsg err"; msg.textContent="That file couldn't be read as a photo."; });
   });
   filterEl.addEventListener("input",render);
 
@@ -2453,7 +2393,7 @@ function loadBackup(file, onError){
     if(errs.length){ msg.className="fmsg err"; msg.innerHTML=`<b>Fix these first:</b><ul>${[...new Set(errs)].map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`; return; }
     // keep each battle in finishing order (partial battles keep the recorded winner first)
     draft.forEach(b=>{ if(!b.partial) b.results.sort((a,c)=>c[1]-a[1]); });
-    if(!saveWorking(draft)){ msg.className="fmsg err"; msg.textContent="This browser is out of storage space (photos take the most room). Remove a photo or download battles.json, then try again."; return; }
+    if(!saveWorking(draft)){ msg.className="fmsg err"; msg.textContent="This browser is out of storage space. Download battles.json, then try again."; return; }
     dirty=false; location.hash="ledger"; location.reload();
   };
 

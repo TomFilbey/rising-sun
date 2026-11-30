@@ -63,7 +63,7 @@ games.forEach((b, i) => {
   const kami = (b.kami || []).map((k) => String(k).toLowerCase());
   if (kami.length > 4) problems.push(`${L}: more than 4 Kami.`);
   if (new Set(kami).size !== kami.length) problems.push(`${L}: a Kami is listed twice.`);
-  if (b.photo !== undefined && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.photo)) problems.push(`${L}: photo is not an inline image.`);
+  if (b.photo !== undefined) warnings.push(`${L}: has a photo, which the page no longer shows (it will be dropped on the next save).`);
 });
 
 // ---- 4. inline scripts compile --------------------------------------------
@@ -80,9 +80,8 @@ if (html !== null) {
 }
 
 // ---- report ---------------------------------------------------------------
-const photos = games.filter((g) => g.photo).length;
 console.log(`Checked ${file}${html === null ? "" : " and index.html"}`);
-console.log(`  ${games.length} battles, ${games.reduce((s, g) => s + (g.results || []).length, 0)} results, ${photos} photo${photos === 1 ? "" : "s"}, ${scripts.length} scripts, ${html === null ? "data file only" : (html.length / 1024).toFixed(0) + " KB page"}`);
+console.log(`  ${games.length} battles, ${games.reduce((s, g) => s + (g.results || []).length, 0)} results, ${scripts.length} scripts, ${html === null ? "data file only" : (html.length / 1024).toFixed(0) + " KB page"}`);
 warnings.forEach((w) => console.log(`  warning: ${w}`));
 if (problems.length) {
   problems.forEach((p) => console.log(`  PROBLEM: ${p}`));
