@@ -44,15 +44,21 @@ the sheet. The passphrase is what protects saving. To require it for reading too
 
 ### Using it for everyone
 
-To make every visitor use the sheet automatically, add a file `data/sheet.json` to the repo:
+Our group's script link is built into the page (`GROUP_SHEET` near the top of the main script in
+`index.html`), so every visitor uses the sheet automatically, even when `index.html` is opened straight
+from a file. Friends never paste a link. They type the passphrase the first time they save a battle, and
+their browser remembers it. Anyone who pressed **Disconnect** can get back with **🔗 Use our group's
+sheet** in the Google Sheet dialog.
+
+[`data/sheet.json`](data/sheet.json) overrides the built-in link when the page is on the website. A
+copy of this site for another group can point it at their own sheet, or set `"url": ""` to use
+`battles.json` only:
 
 ```json
 { "url": "https://script.google.com/macros/s/…/exec" }
 ```
 
-Never put the passphrase in it: the repo is public. Friends type the passphrase the first time they save
-a battle, and their browser remembers it. Without `data/sheet.json`, the sheet is only used in browsers
-where someone pressed **Connect**.
+Never put the passphrase in either place: the repo is public.
 
 ### Good to know
 

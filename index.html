@@ -1062,6 +1062,10 @@ const escHtml = s => String(s??"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;
 // The page talks to a small script inside the sheet (google-sheet/Code.gs), never to the sheet itself.
 const SHEET_CONN = "rs-sheet", SHEET_PASS = "rs-sheet-key";
 const SHEET = { url:"", shared:false, active:false, version:"", error:"", warnings:[] };
+// Our group's sheet, used by everyone unless data/sheet.json says otherwise (a copy of this site for
+// another group can point it at their own sheet, or set "url" to "" to use battles.json only).
+const GROUP_SHEET = "https://script.google.com/macros/s/AKfycbzxg_HzfFAX3jZbWb6yI_UdX2MjIp4AgNiBZIIrXcEoJwyc8_S-63l_Wms0fH7JrISu/exec";
+let groupSheet = GROUP_SHEET;
 // only Google's script host (or this computer, for testing) ever receives the passphrase
 const sheetUrlOk = u => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u);
 const sheetPass = () => localStorage.getItem(SHEET_PASS) || "";
@@ -1077,11 +1081,13 @@ async function sheetCall(url, body, ms=20000){
 }
 {
   let local = null; try{ local = JSON.parse(localStorage.getItem(SHEET_CONN)||"null"); }catch(e){}
-  if(local && typeof local.url === "string") SHEET.url = local.url;          // "" means "not using a sheet here"
-  else try{
+  try{
     const r = await fetch("data/sheet.json", { cache:"no-cache" });
-    if(r.ok){ const j = await r.json(); if(j && typeof j.url === "string" && j.url){ SHEET.url = j.url; SHEET.shared = true; } }
-  }catch(e){ /* no shared sheet */ }
+    if(r.ok){ const j = await r.json(); if(j && typeof j.url === "string") groupSheet = j.url; }
+  }catch(e){ /* no data/sheet.json, or opened straight from a file: use the built-in link */ }
+  if(local && typeof local.url === "string") SHEET.url = local.url;          // "" means "not using a sheet here"
+  else if(groupSheet){ SHEET.url = groupSheet; SHEET.shared = true; }
+  if(SHEET.url && SHEET.url === groupSheet) SHEET.shared = true;
 }
 if(SHEET.url){
   const res = await sheetCall(SHEET.url, { action:"read", key:sheetPass() });
@@ -2433,6 +2439,7 @@ function openSheetBox(){
       <label class="sf">Passphrase<input type="password" id="shPass" autocomplete="current-password" placeholder="Needed to save battles"></label>
       <div class="srow"><button type="button" class="ghost" id="shTest">Test connection</button><button type="button" class="primary sm" id="shConnect">Connect</button></div>
       <p class="smsg" role="status"></p>
+      <div class="srow" id="shGroupRow"><button type="button" class="primary sm" id="shGroup">🔗 Use our group's sheet</button></div>
       <div class="srow extra"><button type="button" class="ghost" id="shPush">⬆ Copy this page's battles into the sheet</button><button type="button" class="ghost" id="shOff">Disconnect</button></div>
       <p class="shelp">New here? Follow the <a href="https://github.com/TomFilbey/rising-sun#google-sheet" target="_blank" rel="noopener">Google Sheet setup steps</a>. The sheet stays private; this page only talks to the script inside it.</p>
       <button type="button" class="ghost" data-x style="align-self:flex-end">Close</button></div>`;
@@ -2470,6 +2477,10 @@ function openSheetBox(){
       sessionStorage.setItem("rs-flash",`✔ Copied ${res.battles} battles into the Google Sheet.`); location.reload();
     }
     $("shPush").onclick=()=>push(false);
+    $("shGroup").onclick=()=>{
+      localStorage.removeItem(SHEET_CONN);   // unsaved battles stay and can be saved to the sheet from the banner
+      sessionStorage.setItem("rs-flash","🔗 Connected to the group's Google Sheet."); location.reload();
+    };
     $("shOff").onclick=()=>{
       if(!confirm(SHEET.shared ? "Stop using the Google Sheet in this browser? (It stays set up for everyone else.)" : "Disconnect the Google Sheet? Battles will come from battles.json again. The sheet itself isn't changed.")) return;
       localStorage.setItem(SHEET_CONN, JSON.stringify({url:""})); localStorage.removeItem(SHEET_PASS);
@@ -2482,7 +2493,8 @@ function openSheetBox(){
   st.innerHTML = SHEET.active ? `✔ <b>Connected.</b> ${BUILTIN_GAMES.length} battles loaded from the sheet${SHEET.shared?" (set up for everyone)":""}. New battles and Ledger edits save straight to it.${SHEET.warnings.length?` <span class="swarn">${SHEET.warnings.length} row${SHEET.warnings.length===1?" was":"s were"} skipped: ${escHtml(SHEET.warnings[0])}</span>`:""}`
     : SHEET.url ? `⚠ <b>Set up, but it couldn't be loaded:</b> ${escHtml(SHEET.error)}`
     : `<b>Not connected.</b> Battles come from <code>battles.json</code>. Connect a sheet to load and save battles there instead, with no files to send around.`;
-  box.querySelector("#shUrl").value = SHEET.url || "";
+  box.querySelector("#shUrl").value = SHEET.url || groupSheet || "";
+  box.querySelector("#shGroupRow").hidden = !groupSheet || SHEET.url === groupSheet;
   box.querySelector("#shPass").value = sheetPass();
   box.querySelector(".extra").hidden = !SHEET.url;
   box.querySelector(".smsg").textContent = "";
