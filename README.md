@@ -7,6 +7,9 @@ needed.
 
 **Live page:** https://tomfilbey.github.io/rising-sun/
 
+The page's **❓ FAQ** tab explains the site for players (ratings, recording battles, the passphrase,
+what's kept in the browser). This README is the technical side.
+
 ## Where the battles live
 
 Every battle is in [`data/battles.json`](data/battles.json), one battle per line. The page loads that
