@@ -6,9 +6,10 @@
 //   1. the battle data is valid JSON
 //   2. every battle follows the same rules the Ledger enforces (names, points, clans, Kami, betrayals)
 //   3. every inline <script> in index.html compiles (catches typos before anyone opens the page)
+//   4. data/sheet.json (if any) holds only a valid script link, and google-sheet/Code.gs compiles
 // Exit code 0 = all good, 1 = problems found.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -77,6 +78,25 @@ if (html !== null) {
     try { new vm.Script(code, { filename: `inline-script-${i + 1}.js` }); }
     catch (e) { problems.push(`Inline script ${i + 1} doesn't compile: ${e.message}`); }
   });
+}
+
+// ---- 5. Google Sheet pieces (only when checking the repo) ----------------
+if (html !== null) {
+  const sheetCfg = resolve(root, "data", "sheet.json");
+  if (existsSync(sheetCfg)) {
+    try {
+      const cfg = JSON.parse(readFileSync(sheetCfg, "utf8"));
+      if (typeof cfg.url !== "string") problems.push('data/sheet.json needs a "url".');
+      else if (cfg.url && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cfg.url))
+        problems.push("data/sheet.json: the url should look like https://script.google.com/macros/s/…/exec");
+      if (/pass|key|secret/i.test(Object.keys(cfg).join(" "))) problems.push("data/sheet.json must not contain the passphrase (it's public).");
+    } catch (e) { problems.push(`data/sheet.json is not valid JSON: ${e.message}`); }
+  }
+  const gs = resolve(root, "google-sheet", "Code.gs");
+  if (existsSync(gs)) {
+    try { new vm.Script(readFileSync(gs, "utf8"), { filename: "Code.gs" }); }
+    catch (e) { problems.push(`google-sheet/Code.gs doesn't compile: ${e.message}`); }
+  }
 }
 
 // ---- report ---------------------------------------------------------------

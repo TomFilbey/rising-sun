@@ -12,6 +12,63 @@ needed.
 Every battle is in [`data/battles.json`](data/battles.json), one battle per line. The page loads that
 file when it opens.
 
+Optionally, the battles can live in a **private Google Sheet** instead (see [Google Sheet](#google-sheet)
+below). Then new battles and Ledger edits save straight to the sheet, with no files to send around, and
+`battles.json` is only a fallback.
+
+## Google Sheet
+
+The sheet stays private. The page never opens it; it talks to a small script inside the sheet
+([`google-sheet/Code.gs`](google-sheet/Code.gs)). Reading battles needs only the script link (the stats
+page is public anyway); saving needs a passphrase the group shares.
+
+### Setting it up (about 5 minutes, once)
+
+1. Create a new Google Sheet (for example *Rising Sun battles*). Leave it shared with no one.
+2. In the sheet: **Extensions → Apps Script**. Delete the sample code, paste in all of
+   [`google-sheet/Code.gs`](google-sheet/Code.gs), and press **Save**.
+3. Still in Apps Script: **Project Settings** (gear icon) → **Script properties** → **Add script
+   property**. Name `PASSPHRASE`, value: something the group can type, not a password you use elsewhere.
+   Save.
+4. **Deploy → New deployment**. Click the gear next to *Select type* → **Web app**. Set
+   *Execute as* **Me** and *Who has access* **Anyone**, then **Deploy**. Google asks you to authorize
+   the script (it only touches this sheet). If it warns the app isn't verified, choose **Advanced → Go to
+   … (unsafe)**: that's normal for your own script.
+5. Copy the **Web app URL** (it ends in `/exec`).
+6. On the live page: **📒 Ledger → Data → 🔗 Google Sheet…**. Paste the link and the passphrase, press
+   **Connect**. The sheet is empty, so it offers to copy the current battles in. Say yes.
+
+"Who has access: Anyone" only lets the page reach the script without a Google login. It doesn't share
+the sheet. The passphrase is what protects saving. To require it for reading too, add a script property
+`PRIVATE_READS` = `true`.
+
+### Using it for everyone
+
+To make every visitor use the sheet automatically, add a file `data/sheet.json` to the repo:
+
+```json
+{ "url": "https://script.google.com/macros/s/…/exec" }
+```
+
+Never put the passphrase in it: the repo is public. Friends type the passphrase the first time they save
+a battle, and their browser remembers it. Without `data/sheet.json`, the sheet is only used in browsers
+where someone pressed **Connect**.
+
+### Good to know
+
+- **Editing by hand:** the **Battles** tab has one row per battle, and the **Results** tab one row per
+  warlord, in finishing order. Rows the page can't read are skipped and listed in the Google Sheet
+  dialog.
+- **Two people saving at once:** if the sheet changed since your page loaded, the save is refused and
+  the yellow banner asks whether to overwrite it or keep the sheet's version.
+- **If the sheet can't be reached**, the page shows `battles.json` with a warning, and new battles wait in
+  your browser until you press **⬆ Save to sheet**.
+- **Changing the passphrase:** edit the script property. Everyone will be asked for the new one on their
+  next save.
+- **Updating the script** after a new version of `Code.gs`: paste it in, then **Deploy → Manage
+  deployments → ✏️ Edit → Version: New version → Deploy**. The link stays the same.
+- Keep `battles.json` up to date now and then with **Data → ⬇ Download battles.json**, as a backup.
+
 ## Recording a new battle
 
 1. Open the page and go to **⚔ Record a Battle**. Fill in each warlord's name, points and clan, plus the
