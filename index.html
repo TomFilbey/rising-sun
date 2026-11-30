@@ -296,6 +296,20 @@
   .ltools button{margin-top:0}
   #ledgerFilter{font:inherit;font-size:14px;padding:7px 12px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);min-width:260px}
   .lcount{font-size:13px;color:var(--ink-3)}
+  .ledit{display:inline-flex;gap:8px;align-items:center}
+  .ledit[hidden]{display:none}
+  .lmenu{position:relative}
+  .lmenu summary{list-style:none;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink-2);border:1px solid var(--line);border-radius:20px;padding:7px 16px;background:var(--card);user-select:none}
+  .lmenu summary::-webkit-details-marker{display:none}
+  .lmenu summary:hover,.lmenu[open] summary{border-color:var(--ink-3);color:var(--ink)}
+  .lmenu .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:300px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px}
+  .lmenu .menu > button,.lmenu .menu > label{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;margin:0;padding:8px 10px;border:0;border-radius:8px;background:none;font:inherit;text-align:left;color:var(--ink);cursor:pointer}
+  .lmenu .menu > button:hover,.lmenu .menu > label:hover,.lmenu .menu > button:focus-visible{background:rgba(0,0,0,.05)}
+  [data-theme="night"] .lmenu .menu > button:hover,[data-theme="night"] .lmenu .menu > label:hover{background:rgba(255,255,255,.07)}
+  .lmenu .menu b{font-size:14px;font-weight:600}
+  .lmenu .menu span{font-size:12.5px;color:var(--ink-3)}
+  .lmenu .menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+  .lmenu .menu .warn b{color:#b23a2b}
   .filebtn{display:inline-block;cursor:pointer;border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-size:13.5px;color:var(--ink-2)}
   table.ledger{font-size:13.5px}
   table.ledger th{cursor:default;position:sticky;top:0;background:var(--paper);z-index:1}
@@ -520,6 +534,8 @@
     .ltools{gap:6px}
     #ledgerFilter{min-width:0;flex:1 1 100%}
     .ltools .grow{display:none}
+    .lmenu{margin-left:auto}
+    .lmenu .menu{width:min(300px,calc(100vw - 40px))}
     #themeToggle,#petalToggle{font-size:12px;padding:5px 10px;right:10px}
     #themeToggle{bottom:50px}
     #petalToggle{bottom:12px}
@@ -886,15 +902,23 @@
 <div class="screen" data-screen="ledger" hidden>
   <section id="ledgerSec">
     <h2 class="serif">The Ledger <small>帳簿</small></h2>
-    <p class="lede">Every battle as raw data. Click any cell to edit it, then press <b>Save changes</b>. Empty points mean the score wasn't recorded. Changes are kept in this browser until you download <b>battles.json</b> from the yellow banner.</p>
-    <div class="sendtom" role="note"><span class="ic" aria-hidden="true">📨</span><div><b>Recorded a battle or fixed something?</b> Download <b>battles.json</b> and text or email it to <b>Tom</b>. He'll add it to the website so everyone sees it.</div><div class="sb"><button type="button" class="primary sm" data-download-json>⬇ Download battles.json</button><button type="button" class="ghost" data-copy-all>📋 Copy all battles as text</button></div></div>
+    <p class="lede">Every battle in one editable table. Click a cell to change it, then press <b>Save changes</b>. A <b>?</b> in Points means the score wasn't recorded. To fix a battle for everyone, save here, then download <b>battles.json</b> from the <b>File</b> menu and send it to <b>Tom</b>.</p>
     <div class="ltools">
-      <input type="search" id="ledgerFilter" placeholder="Filter by player, clan, Kami, note…" aria-label="Filter ledger">
+      <input type="search" id="ledgerFilter" placeholder="🔍 Find a player, clan, Kami or note…" aria-label="Filter ledger">
       <span class="lcount" id="ledgerCount"></span>
       <span class="grow"></span>
-      <button type="button" class="ghost" id="ledgerCsv">⬇ Export CSV</button>
-      <button type="button" class="ghost" id="ledgerDiscard" disabled>Discard edits</button>
-      <button type="button" class="primary" id="ledgerSave" disabled>Save changes</button>
+      <span class="ledit" id="ledgerEdit" hidden><button type="button" class="ghost" id="ledgerDiscard">Discard</button><button type="button" class="primary" id="ledgerSave">Save changes</button></span>
+      <details class="lmenu" id="ledgerMenu">
+        <summary class="ghostbtn">File ▾</summary>
+        <div class="menu" role="menu">
+          <button type="button" role="menuitem" data-download-json><b>⬇ Download battles.json</b><span>The file to send Tom or upload to GitHub</span></button>
+          <button type="button" role="menuitem" id="ledgerCsv"><b>📊 Export spreadsheet</b><span>A CSV that opens in Excel or Google Sheets</span></button>
+          <button type="button" role="menuitem" data-copy-all><b>📋 Copy all as text</b><span>For pasting into the group chat</span></button>
+          <label role="menuitem"><b>📂 Load battles.json…</b><span>Replace these battles with a file someone sent</span><input type="file" id="ledgerLoad" accept=".json,application/json" hidden></label>
+          <hr>
+          <button type="button" role="menuitem" class="warn" id="ledgerClear"><b>🗑 Clear data…</b><span>Reset this browser, or start fresh</span></button>
+        </div>
+      </details>
     </div>
     <div class="fmsg" id="ledgerMsg" role="alert"></div>
     <p class="swipehint">↔ Swipe sideways to see every column. The Ledger is easiest on a computer.</p>
@@ -2348,7 +2372,7 @@ function loadBackup(file, onError){
    ========================================================= */
 (function(){
   const table=document.getElementById("ledgerTable"), msg=document.getElementById("ledgerMsg");
-  const saveBtn=document.getElementById("ledgerSave"), discardBtn=document.getElementById("ledgerDiscard");
+  const saveBtn=document.getElementById("ledgerSave"), discardBtn=document.getElementById("ledgerDiscard"), editBox=document.getElementById("ledgerEdit");
   const filterEl=document.getElementById("ledgerFilter");
   const CLANS=Object.keys(CLAN_COLORS);
   const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -2390,7 +2414,7 @@ function loadBackup(file, onError){
     document.getElementById("ledgerCount").textContent = `${shown} of ${draft.length} battles · ${rowsShown} results`;
   }
 
-  function setDirty(){ dirty=true; saveBtn.disabled=false; discardBtn.disabled=false; msg.className="fmsg"; msg.textContent="Unsaved edits. Press Save changes to apply them."; }
+  function setDirty(){ dirty=true; editBox.hidden=false; msg.className="fmsg"; msg.textContent="Unsaved edits. Press Save changes to apply them."; }
   const toList=s=>s.split(",").map(x=>x.trim()).filter(Boolean);
 
   table.addEventListener("input",ev=>{
@@ -2421,7 +2445,7 @@ function loadBackup(file, onError){
   });
   filterEl.addEventListener("input",render);
 
-  discardBtn.onclick=()=>{ draft=GAMES.map(cleanBattle); dirty=false; saveBtn.disabled=true; discardBtn.disabled=true; msg.className="fmsg"; msg.textContent=""; render(); };
+  discardBtn.onclick=()=>{ draft=GAMES.map(cleanBattle); dirty=false; editBox.hidden=true; msg.className="fmsg"; msg.textContent=""; render(); };
   saveBtn.onclick=()=>{
     const errs=[];
     draft.forEach((b,i)=>{
@@ -2452,10 +2476,13 @@ function loadBackup(file, onError){
   // CSV: one row per warlord per battle, opens in Excel / Google Sheets
   document.getElementById("ledgerCsv").onclick=downloadCsv;
   // load a battles.json someone sent (or an older backup file)
-  document.querySelector("#ledgerSec .ltools").insertAdjacentHTML("beforeend",
-    `<label class="ghost filebtn">Load battles.json<input type="file" id="ledgerLoad" accept=".json,application/json" hidden></label><button type="button" class="ghost" id="ledgerClear">🗑 Clear data</button>`);
+  // File menu: close it after picking something, or when clicking elsewhere
+  const menu=document.getElementById("ledgerMenu");
+  menu.addEventListener("click",e=>{ if(e.target.closest("button")) menu.open=false; });
+  document.addEventListener("click",e=>{ if(menu.open && !menu.contains(e.target)) menu.open=false; });
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape" && menu.open){ menu.open=false; menu.querySelector("summary").focus(); } });
   document.getElementById("ledgerClear").onclick=openClearBox;
-  document.getElementById("ledgerLoad").onchange=ev=>{ const f=ev.target.files[0]; if(f) loadBackup(f, e=>{ msg.className="fmsg err"; msg.textContent=e; }); };
+  document.getElementById("ledgerLoad").onchange=ev=>{ menu.open=false; const f=ev.target.files[0]; if(f) loadBackup(f, e=>{ msg.className="fmsg err"; msg.textContent=e; }); };
   addEventListener("beforeunload",ev=>{ if(dirty){ ev.preventDefault(); ev.returnValue=""; } });
   render();
 })();
