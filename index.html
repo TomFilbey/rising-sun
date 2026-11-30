@@ -8,15 +8,15 @@
     <header class="hero">         animated banner and stat tiles
     <nav class="tabs">            the three screens: #stats, #record, #ledger
     data-screen="..."             the markup for each screen
-    data/battles.json             THE BATTLE DATA (the official copy, loaded when the page opens)
-    <script id="battle-data">     built-in copy of the same data, used when that file can't be loaded (opened offline)
+    data/battles.json             THE BATTLE DATA (a separate file, loaded when the page opens)
     main <script>, in order:      load data / working copy, Kami & card info, clan emblems, ratings (TrueSkill) + stats,
-                                  each Stats section, the form, banner + backups, screen router, ledger
+                                  each Stats section, the form, banner + downloads, screen router, ledger
 
   Saving: new battles and ledger edits are kept in this browser (localStorage) until someone downloads
   battles.json from the yellow banner and uploads it to data/ on GitHub.
-  Checking: run  node tools/check.mjs  to validate data/battles.json and the page's scripts;
-  node tools/check.mjs --sync  also copies data/battles.json into the built-in block.
+  Previewing: browsers won't load data/battles.json for a page opened straight from a file, so run
+  node tools/serve.mjs  and open the address it prints.
+  Checking: run  node tools/check.mjs  to validate data/battles.json and the page's scripts.
 -->
 <head>
 <meta charset="UTF-8">
@@ -539,6 +539,8 @@
   section.inview h2 .brush{clip-path:inset(0 0 0 0)}
   section{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
   section.inview{opacity:1;transform:none}
+  .loadfail{margin:24px auto;max-width:760px;padding:16px 18px;border:1px solid #c9a96a;border-left:5px solid #b23a2b;border-radius:10px;background:#fff8e6;color:#1d1a16;font-size:15px;line-height:1.5}
+  .loadfail code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:4px}
   .lede{color:var(--ink-2);margin:0 0 18px;max-width:820px}
 
   /* ---------- podium ---------- */
@@ -833,7 +835,7 @@
   <section id="recordSec">
     <h2 class="serif">Record a Battle <small>記録</small></h2>
     <p class="lede">Enter a new game and every chart, rating and award updates right away. New battles are saved <b>in this browser</b>. To share them, or keep them safe, download <b>battles.json</b> from the yellow banner and upload it to the <code>data</code> folder on GitHub.</p>
-    <div class="sendtom" role="note"><span class="ic" aria-hidden="true">📨</span><div><b>Recorded a battle or fixed something?</b> Download the backup and text or email it to <b>Tom</b>. He'll add it to the website so everyone sees it.</div><div class="sb"><button type="button" class="primary sm" data-send-backup>⬇ Download backup for Tom</button><button type="button" class="ghost" data-copy-all>📋 Copy all battles as text</button><button type="button" class="ghost" data-csv>⬇ Spreadsheet (CSV)</button></div></div>
+    <div class="sendtom" role="note"><span class="ic" aria-hidden="true">📨</span><div><b>Recorded a battle or fixed something?</b> Download <b>battles.json</b> and text or email it to <b>Tom</b>. He'll add it to the website so everyone sees it.</div><div class="sb"><button type="button" class="primary sm" data-download-json>⬇ Download battles.json</button><button type="button" class="ghost" data-copy-all>📋 Copy all battles as text</button></div></div>
     <form id="battleForm" novalidate>
       <div class="fgrid">
         <label class="fld">Date<input type="date" name="date" required></label>
@@ -876,7 +878,7 @@
   <section id="ledgerSec">
     <h2 class="serif">The Ledger <small>帳簿</small></h2>
     <p class="lede">Every battle as raw data. Click any cell to edit it, then press <b>Save changes</b>. Empty points mean the score wasn't recorded. Changes are kept in this browser until you download <b>battles.json</b> from the yellow banner.</p>
-    <div class="sendtom" role="note"><span class="ic" aria-hidden="true">📨</span><div><b>Recorded a battle or fixed something?</b> Download the backup and text or email it to <b>Tom</b>. He'll add it to the website so everyone sees it.</div><div class="sb"><button type="button" class="primary sm" data-send-backup>⬇ Download backup for Tom</button><button type="button" class="ghost" data-copy-all>📋 Copy all battles as text</button><button type="button" class="ghost" data-csv>⬇ Spreadsheet (CSV)</button></div></div>
+    <div class="sendtom" role="note"><span class="ic" aria-hidden="true">📨</span><div><b>Recorded a battle or fixed something?</b> Download <b>battles.json</b> and text or email it to <b>Tom</b>. He'll add it to the website so everyone sees it.</div><div class="sb"><button type="button" class="primary sm" data-download-json>⬇ Download battles.json</button><button type="button" class="ghost" data-copy-all>📋 Copy all battles as text</button></div></div>
     <div class="ltools">
       <input type="search" id="ledgerFilter" placeholder="Filter by player, clan, Kami, note…" aria-label="Filter ledger">
       <span class="lcount" id="ledgerCount"></span>
@@ -994,24 +996,7 @@
 </main>
 <footer class="serif">Hand-scrolled for the table · Fan-made stats page, not affiliated with the publisher of Rising Sun</footer>
 
-<script type="application/json" id="battle-data">
-[
-  {"n":1,"players":5,"partial":"winnerOnly","note":"Only the winner's score was recorded","results":[["Andreina",79,"Fox"],["Bryan",null,"Bonsai"],["Ryan Wallace",null,"Koi"],["Stephen",null,"Turtle"],["Chandler",null,"Lotus"]],"kami":[],"cards":["Seven Gods pack"]},
-  {"n":2,"players":5,"partial":"unknownField","note":"Only the winner was recorded","results":[["Andreina",58,"Sun"]],"kami":[],"cards":[]},
-  {"n":3,"results":[["Chandler",80,"Sun"],["Ryan Wallace",77,"Turtle"],["Bryan",62,"Koi"],["Stephen",57,"Bonsai"],["Eric",48,"Lotus"]],"kami":["Susanoo","Ryujin","Fujin","Raijin"],"cards":["Standard","Foreign Gods","Kami (mountain)"]},
-  {"n":4,"results":[["Ryan Wallace",82,"Moon"],["Duffy",71,"Bonsai"],["Chandler",71,"Koi"],["Tyler",62,"Sun"]],"kami":["Ryujin","Tsukuyomi","Raijin","Fujin"],"cards":["Standard","Foreign Gods","Teapot"]},
-  {"n":5,"results":[["Stephen",63,"Koi"],["Chandler",56,"Turtle"],["Treynor",53,"Fox"],["Harout",36,"Dragonfly"],["Adam",27,"Lotus"]],"kami":["Tsukuyomi","Raijin","Fujin","Amaterasu"],"cards":["Standard","Stamped"]},
-  {"n":6,"results":[["Thane",56,"Sun"],["Chandler",55,"Lotus"],["Adam",46,"Fox"],["Eric",40,"Turtle"],["Tom",33,"Moon"]],"kami":["Amaterasu","Raijin","Hachiman","Susanoo"],"cards":["Standard","Foreign Gods","Monster pack"]},
-  {"n":7,"note":"No one contested Tom","results":[["Tom",105,"Turtle"],["Eric",75,null],["Chandler",69,null],["Bryan",48,null]],"kami":["Raijin","Amaterasu","Tsukuyomi","Fujin"],"cards":["Basic","Lucky Monsters","Gate"]},
-  {"n":8,"date":"12/31/24","note":"Stephen let Tom win · Bryan gave up · Thane big chilling 😎","results":[["Tom",72,"Koi"],["Stephen",52,"Sun"],["Chandler",52,"Turtle"],["Bryan",26,"Moon"],["Adam",12,"Lotus"],["Thane",12,"Dragonfly"]],"kami":[],"cards":["Teapot","Monster","Arrow"]},
-  {"n":9,"results":[["Thane",61,"Sun"],["Tom",55,"Moon"],["Eric",45,"Turtle"],["Adam",31,"Dragonfly"],["Stephen",26,"Koi"],["Chandler",8,"Lotus"]],"kami":[],"cards":["Base","Horse","S&M Monsters"]},
-  {"n":10,"date":"5/25/26","results":[["Tyler",86,"Turtle"],["Ryan Wallace",75,"Fox"],["Chandler",56,"Bonsai"],["Jd",54,"Dragonfly"],["Ryan Hicks",36,"Koi"]],"kami":[],"cards":["Base","Teapot"]},
-  {"n":11,"date":"11/22/26","results":[["Tom",75,"Turtle",0],["Chandler",48,"Fox",0],["Sam",46,"Koi",0],["Eric",32,"Bonsai",1],["Krisanne",28,"Dragonfly",0],["Stephen",5,"Lotus",0]],"kami":["Susanoo","Raijin","Fujin","Amaterasu"],"cards":["Base","Monster pack"]}
-]
-</script>
 <script type="module">   // a module so it can wait for data/battles.json before drawing
-// snapshot of this page as written (before scripts change it), used by "Download updated page"
-const PAGE_SOURCE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 /* =========================================================
    NAME ALIASES — map a nickname to the name used everywhere else
    ========================================================= */
@@ -1020,17 +1005,21 @@ const ALIASES = { "Jd":"JD" };
 const START_ORDER = { Koi:1, Sun:2, Lotus:3, Turtle:4, Dragonfly:5, Fox:6, Bonsai:7, Moon:8 };
 
 // Battle data comes from data/battles.json next to this page (the copy on GitHub is the official one).
-// If that file can't be loaded (for example, the page was opened straight from a computer), the
-// built-in copy in the <script id="battle-data"> block above is used instead.
 // Anything recorded or edited here is kept as a "working copy" in this browser until it's downloaded.
 const DATA_FILE = "data/battles.json";
-const EMBEDDED_TEXT = document.getElementById("battle-data").textContent.trim();
 const isBattleList = l => Array.isArray(l) && l.length>0 && l.every(g=>g && Array.isArray(g.results));
-let BUILTIN_GAMES = JSON.parse(EMBEDDED_TEXT), DATA_FROM = "built-in copy";
+let BUILTIN_GAMES = null;
 try{
   const r = await fetch(DATA_FILE, { cache:"no-cache" });
-  if(r.ok){ const list = await r.json(); if(isBattleList(list)){ BUILTIN_GAMES = list; DATA_FROM = DATA_FILE; } }
-}catch(e){ /* offline or opened from a file: keep the built-in copy */ }
+  if(r.ok){ const list = await r.json(); if(isBattleList(list)) BUILTIN_GAMES = list; }
+}catch(e){ /* offline, or the page was opened straight from a file */ }
+if(!BUILTIN_GAMES){
+  const fromFile = location.protocol === "file:";
+  document.querySelector("main").insertAdjacentHTML("afterbegin", `<div class="loadfail" role="alert"><b>The battles couldn't be loaded.</b> ${fromFile
+    ? "Browsers won't read <code>data/battles.json</code> for a page opened straight from a file. Run <code>node tools/serve.mjs</code> and open the address it prints, or use the live site."
+    : "Check your connection and refresh. If it keeps happening, <code>data/battles.json</code> may be missing or broken (run <code>node tools/check.mjs</code>)."}</div>`);
+  throw new Error("Couldn't load " + DATA_FILE);
+}
 const BUILTIN_IDS = new Set(BUILTIN_GAMES.map(g=>g.id).filter(Boolean));
 const hashText = s => { let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return (h>>>0).toString(36); };
 const WORK_KEY = "rs-working-copy";
@@ -1050,9 +1039,9 @@ function cleanBattle(g){
   return o;
 }
 // a working copy only applies to the exact data it was made from
-// (LEGACY_BASE matches copies saved before the data moved to its own file)
+// (LEGACY_BASE matches copies saved while the battles were built into the page)
 const BASE = hashText(JSON.stringify(BUILTIN_GAMES.map(cleanBattle)));
-const LEGACY_BASE = hashText(EMBEDDED_TEXT);
+const LEGACY_BASE = "1fydoup";
 function loadWorking(){
   try{ const w=JSON.parse(localStorage.getItem(WORK_KEY)||"null"); if(w && (w.base===BASE || w.base===LEGACY_BASE) && Array.isArray(w.games)) return w.games; }catch(e){}
   return null;
@@ -2194,7 +2183,7 @@ renderHonor();
 })();
 
 /* =========================================================
-   SHARED: download battles.json / CSV / offline page, backups, "unsaved changes" banner
+   SHARED: download battles.json / CSV, loading a file, "unsaved changes" banner
    ========================================================= */
 // shrink a photo to at most 1400px on its long edge and re-encode as JPEG (aim: under ~400 KB)
 function photoFromFile(file){
@@ -2237,19 +2226,10 @@ function downloadDataFile(){ downloadFile("battles.json", battlesJson(), "applic
 // a spreadsheet-friendly copy: one row per warlord per battle (opens in Excel or Google Sheets)
 function downloadCsv(){
   const cell=v=>{ const s=v==null?"":String(v); return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
-  const rows=[["Battle","Date","Players","Place","Warlord","Clan","Points","Betray Mandates","Kami","Cards","Notes","Partial record"]];
-  GAMES.forEach(g=>g.rows.forEach(r=>rows.push([g.n, g.date||"", g.size, r.place??"", r.name, r.clan||"", r.score??"", r.betray??"", g.kami.join("; "), g.cards.join("; "), g.note||"", g.partial||""])));
+  const rows=[["Battle","Date","Players","Place","Warlord","Clan","Points","Start seat","Betray Mandates","Kami","Cards","Notes","Partial record"]];
+  GAMES.forEach(g=>g.rows.forEach(r=>rows.push([g.n, g.date||"", g.size, r.place??"", r.name, r.clan||"", r.score??"", r.seat??"", r.betray??"", g.kami.join("; "), g.cards.join("; "), g.note||"", g.partial||""])));
   downloadFile("rising-sun-battles.csv", "\uFEFF"+rows.map(r=>r.map(cell).join(",")).join("\r\n")+"\r\n", "text/csv");   // BOM so Excel reads the text as UTF-8
 }
-// an offline copy of the whole page with every battle built in
-function downloadUpdatedPage(){
-  const json=battlesJson();
-  const html=PAGE_SOURCE
-    .replace(/(<html[^>]*?)\s+data-theme="[^"]*"/, "$1")
-    .replace(/(<script type="application\/json" id="battle-data">)[\s\S]*?(<\/script>)/, (_,a,b)=>a+"\n"+json+b);
-  downloadFile("index.html", html, "text/html");
-}
-function saveBackup(){ const d=new Date(), stamp=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; downloadFile(`rising-sun-battles-${stamp}.json`, JSON.stringify(GAMES.map(cleanBattle),null,2), "application/json"); }
 // ---- copy battles as plain text (to paste in a group chat) ----
 function battleText(g){
   const L=[`Battle ${g.n}${g.date?" · "+g.date:""} · ${g.size} players`];
@@ -2292,15 +2272,14 @@ function copyText(text,label){
 }
 document.addEventListener("click",e=>{
   const one=e.target.closest("[data-copy-battle]"); if(one){ const g=GAMES[+one.dataset.copyBattle-1]; if(g) copyText(battleText(g),`Battle ${g.n}`); return; }
-  if(e.target.closest("[data-csv]")){ downloadCsv(); toast("⬇ Downloaded rising-sun-battles.csv. Opens in Excel or Google Sheets."); return; }
   if(e.target.closest("[data-copy-all]")){ copyText(allBattlesText(),`all ${GAMES.length} battles`); return; }
-  if(e.target.closest("[data-send-backup]")){ saveBackup(); toast("⬇ Backup downloaded. Send that .json file to Tom."); }
+  if(e.target.closest("[data-download-json]")){ downloadDataFile(); toast("⬇ Downloaded battles.json."); }
 });
 function loadBackup(file, onError){
   file.text().then(t=>{
     let list; try{ list=JSON.parse(t); if(list && Array.isArray(list.games)) list=list.games; }catch(e){ list=null; }
-    if(!Array.isArray(list) || !list.length || !list.every(g=>g && Array.isArray(g.results))){ onError("That file isn't a battle backup from this page."); return; }
-    if(!confirm(`Replace the battles on this page with the ${list.length} battles in the backup?`)) return;
+    if(!Array.isArray(list) || !list.length || !list.every(g=>g && Array.isArray(g.results))){ onError("That file isn't a battles.json from this page."); return; }
+    if(!confirm(`Replace the battles on this page with the ${list.length} battles in that file?`)) return;
     saveWorking(list); location.reload();
   });
 }
@@ -2314,9 +2293,8 @@ function loadBackup(file, onError){
   const parts=[added&&`${added} new battle${added>1?"s":""}`, changed&&`${changed} edited`, removed&&`${removed} deleted`].filter(Boolean);
   bar.hidden=false;
   bar.innerHTML=`<span>✎ <b>Not saved to the file yet:</b> ${parts.join(", ")||"edits"}. Download <code>battles.json</code> and upload it to the <code>data</code> folder on GitHub to keep ${added+changed+removed>1?"them":"it"}.</span>
-    <span class="pb"><button type="button" class="primary sm" id="pbDownload">⬇ Download battles.json</button><button type="button" class="ghost" id="pbOffline" title="The whole page with every battle built in, for opening without internet">Offline copy</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
+    <span class="pb"><button type="button" class="primary sm" id="pbDownload">⬇ Download battles.json</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
   document.getElementById("pbDownload").onclick=()=>{ downloadDataFile(); bar.querySelector("span").innerHTML="✔ Downloaded <b>battles.json</b>. On GitHub, open the <code>data</code> folder → <b>Add file → Upload files</b>, drop it in and commit. The site updates in about a minute."; };
-  document.getElementById("pbOffline").onclick=()=>{ downloadUpdatedPage(); toast("⬇ Downloaded index.html with every battle built in."); };
   document.getElementById("pbUndo").onclick=()=>{ if(confirm("Throw away every new battle and edit that isn't in the file? This can't be undone.")){ clearWorking(); location.reload(); } };
 })();
 
@@ -2460,16 +2438,10 @@ function loadBackup(file, onError){
   };
 
   // CSV: one row per warlord per battle, opens in Excel / Google Sheets
-  document.getElementById("ledgerCsv").onclick=()=>{
-    const q=v=>{ const s=String(v??""); return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
-    const lines=[["battle","date","place","player","points","clan","start_seat","betrayals","kami","cards","note"].join(",")];
-    GAMES.forEach(g=>g.rows.forEach(r=>lines.push([g.n,g.date||"",r.place??"",r.name,r.score??"",r.clan||"",r.seat??"",r.betray??"",g.kami.join("; "),g.cards.join("; "),g.note||""].map(q).join(","))));
-    downloadFile("rising-sun-battles.csv", lines.join("\r\n"), "text/csv");
-  };
-  // backups live with the raw data
+  document.getElementById("ledgerCsv").onclick=downloadCsv;
+  // load a battles.json someone sent (or an older backup file)
   document.querySelector("#ledgerSec .ltools").insertAdjacentHTML("beforeend",
-    `<button type="button" class="ghost" id="ledgerBackup">Save backup</button><label class="ghost filebtn">Load backup<input type="file" id="ledgerLoad" accept=".json,application/json" hidden></label>`);
-  document.getElementById("ledgerBackup").onclick=saveBackup;
+    `<label class="ghost filebtn">Load battles.json<input type="file" id="ledgerLoad" accept=".json,application/json" hidden></label>`);
   document.getElementById("ledgerLoad").onchange=ev=>{ const f=ev.target.files[0]; if(f) loadBackup(f, e=>{ msg.className="fmsg err"; msg.textContent=e; }); };
   addEventListener("beforeunload",ev=>{ if(dirty){ ev.preventDefault(); ev.returnValue=""; } });
   render();

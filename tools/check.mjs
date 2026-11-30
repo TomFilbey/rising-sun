@@ -1,65 +1,34 @@
 // Quick health check for the Rising Sun stats page. No installs needed, just Node.
-//   node tools/check.mjs                 checks index.html and data/battles.json
-//   node tools/check.mjs --sync          first copies data/battles.json into the page's built-in copy
-//   node tools/check.mjs battles.json    checks a downloaded data file or backup
-//   node tools/check.mjs other.html      checks a downloaded offline copy of the page
+//   node tools/check.mjs                 checks data/battles.json and index.html
+//   node tools/check.mjs battles.json    checks a downloaded data file (or an older backup)
 //
 // It verifies:
-//   1. the battle data is valid JSON (data/battles.json, and the page's built-in copy)
+//   1. the battle data is valid JSON
 //   2. every battle follows the same rules the Ledger enforces (names, points, clans, Kami, betrayals)
-//   3. the built-in copy matches data/battles.json (it's the fallback for opening the page offline)
-//   4. every inline <script> compiles (catches typos before anyone opens the page)
+//   3. every inline <script> in index.html compiles (catches typos before anyone opens the page)
 // Exit code 0 = all good, 1 = problems found.
 
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
-const args = process.argv.slice(2);
-const sync = args.includes("--sync");
-const target = args.find((x) => !x.startsWith("--"));
+const target = process.argv[2];
 const problems = [];
 const warnings = [];
 const CLANS = ["Koi", "Sun", "Lotus", "Turtle", "Dragonfly", "Fox", "Bonsai", "Moon"];
 const PARTIAL = ["winnerOnly", "unknownField"];
-const EMBED = /(<script type="application\/json" id="battle-data">)([\s\S]*?)(<\/script>)/;
-
-function parseList(text, label) {
-  let list;
-  try { list = JSON.parse(text); } catch (e) { problems.push(`${label} is not valid JSON: ${e.message}`); return []; }
-  if (list && Array.isArray(list.games)) list = list.games;   // older backups wrapped the list
-  if (!Array.isArray(list)) { problems.push(`${label} must be a JSON array of battles.`); return []; }
-  return list;
-}
 
 // ---- 1. load the data ------------------------------------------------------
-let file, html = null, games = [];
-if (target && target.toLowerCase().endsWith(".json")) {
-  file = resolve(target);
-  games = parseList(readFileSync(file, "utf8"), file);
-} else {
-  file = resolve(target || resolve(root, "index.html"));
-  html = readFileSync(file, "utf8");
-  const dataPath = resolve(root, "data", "battles.json");
-  const useDataFile = !target && existsSync(dataPath);
-  if (useDataFile && sync) {
-    const json = readFileSync(dataPath, "utf8").trim();
-    html = html.replace(EMBED, (_, a, _b, c) => a + "\n" + json.replace(/<\/script/gi, "<\\/script") + "\n" + c);
-    writeFileSync(file, html);
-    console.log("Copied data/battles.json into the built-in copy.");
-  }
-  const m = html.match(EMBED);
-  const embedded = m ? parseList(m[2], "The built-in battle data") : [];
-  if (!m) problems.push('No <script type="application/json" id="battle-data"> block found.');
-  if (useDataFile) {
-    games = parseList(readFileSync(dataPath, "utf8"), "data/battles.json");
-    if (JSON.stringify(embedded) !== JSON.stringify(games))
-      warnings.push("the page's built-in copy differs from data/battles.json (only matters offline). Run: node tools/check.mjs --sync");
-  } else games = embedded;
-}
+const file = resolve(target || resolve(root, "data", "battles.json"));
+const html = target ? null : readFileSync(resolve(root, "index.html"), "utf8");
+let games = [];
+try { games = JSON.parse(readFileSync(file, "utf8")); }
+catch (e) { problems.push(`${file} is not valid JSON: ${e.message}`); }
+if (games && Array.isArray(games.games)) games = games.games;   // older backups wrapped the list
+if (!Array.isArray(games)) { problems.push("The battle data must be a JSON array of battles."); games = []; }
 
 // ---- 2. battle rules (mirror of the Ledger's Save checks) -----------------
 const ids = new Set();
@@ -112,7 +81,7 @@ if (html !== null) {
 
 // ---- report ---------------------------------------------------------------
 const photos = games.filter((g) => g.photo).length;
-console.log(`Checked ${file}`);
+console.log(`Checked ${file}${html === null ? "" : " and index.html"}`);
 console.log(`  ${games.length} battles, ${games.reduce((s, g) => s + (g.results || []).length, 0)} results, ${photos} photo${photos === 1 ? "" : "s"}, ${scripts.length} scripts, ${html === null ? "data file only" : (html.length / 1024).toFixed(0) + " KB page"}`);
 warnings.forEach((w) => console.log(`  warning: ${w}`));
 if (problems.length) {
