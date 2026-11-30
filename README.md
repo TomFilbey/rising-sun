@@ -60,6 +60,14 @@ copy of this site for another group can point it at their own sheet, or set `"ur
 
 Never put the passphrase in either place: the repo is public.
 
+### The welcome prompt
+
+On their first visit, people see a prompt on the Stats page with three choices: **Connect to our private
+sheet** (opens the Google Sheet dialog for the passphrase), **Continue with the default** (browse; anything
+recorded stays in their browser), or **Start fresh with my own battles** (an empty scoreboard kept only in
+that browser; the group's battles and the sheet aren't touched, and **Clear data → Reset this browser**
+brings them back). The ✕ dismisses it. It doesn't come back once a choice is made.
+
 ### Good to know
 
 - **Editing by hand:** the **Battles** tab has one row per battle, and the **Results** tab one row per

@@ -351,6 +351,17 @@
   .welcome a.primary{font-weight:700;font-size:15px;background:var(--sun);color:#fff;border-radius:22px;padding:10px 22px}
   .welcome a.ghost{font-size:14px;color:var(--ink-2);border:1px solid var(--line);border-radius:22px;padding:9px 18px}
   .nodata{color:var(--ink-3);font-style:italic;margin:6px 0}
+  /* ---------- first-visit prompt ---------- */
+  .intro{position:relative;margin:24px auto 8px;max-width:1114px;padding:22px 26px;border-radius:14px;background:var(--paper);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.08)}
+  .intro h2{margin:0 0 6px;font-size:24px;padding-right:36px}
+  .intro p{color:var(--ink-2);margin:0 0 14px}
+  .intro .ix{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink-2);font-size:15px;cursor:pointer;line-height:1}
+  .intro .ix:hover{color:var(--ink);border-color:var(--ink-3)}
+  .intro .ich{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+  .intro .ico{text-align:left;font:inherit;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  .intro .ico:hover{border-color:var(--sun)}
+  .intro .ico b{font-size:15px}
+  .intro .ico span{font-size:13.5px;color:var(--ink-2);line-height:1.4}
   /* ---------- Google Sheet dialog ---------- */
   #sheetBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px;width:min(580px,100%);display:flex;flex-direction:column;gap:10px}
   #sheetBox .sstat{margin:0;font-size:14px;color:var(--ink-2)}
@@ -1106,10 +1117,13 @@ if(!BUILTIN_GAMES) try{
 // Opened straight from a file, the browser won't read data/battles.json by itself, so the file can be
 // chosen by hand. It's remembered (for file pages only) so refreshing or saving doesn't ask again.
 const PICKED_KEY = "rs-picked-data";
+// "Start fresh with my own battles" (front-page prompt): this browser keeps its own list, separate from the group
+const OWN_KEY = "rs-own-data", OWN = localStorage.getItem(OWN_KEY) === "1";
 const fromFile = location.protocol === "file:";
 if(!BUILTIN_GAMES && fromFile){
   try{ const l=JSON.parse(localStorage.getItem(PICKED_KEY)||"null"); if(isBattleList(l)) BUILTIN_GAMES=l; }catch(e){}
 }
+if(!BUILTIN_GAMES && OWN) BUILTIN_GAMES = [];
 if(!BUILTIN_GAMES){
   document.querySelector("main").insertAdjacentHTML("afterbegin", `<div class="loadfail" role="alert"><b>The battles couldn't be loaded.</b> ${fromFile
     ? "This page was opened straight from a file, so the browser won't read <code>data/battles.json</code> by itself. Choose the file below (it's in the <code>data</code> folder next to <code>index.html</code>), or run <code>node tools/serve.mjs</code>."
@@ -1120,7 +1134,7 @@ if(!BUILTIN_GAMES){
         <input type="url" id="lfUrl" placeholder="Paste a script link: https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"><button type="button" class="ghost" id="lfConnect">Connect</button><span class="lferr" id="lfSheetErr"></span></div></div></div>`);
   const box = document.querySelector("main .loadfail");
   const lfGroup = box.querySelector("#lfGroup"), lfRetry = box.querySelector("#lfRetry");
-  if(lfGroup) lfGroup.onclick = ()=>{ localStorage.removeItem(SHEET_CONN); sessionStorage.setItem("rs-flash","🔗 Connected to the group's Google Sheet."); location.reload(); };
+  if(lfGroup) lfGroup.onclick = ()=>{ localStorage.removeItem(SHEET_CONN); localStorage.removeItem(OWN_KEY); sessionStorage.setItem("rs-flash","🔗 Connected to the group's Google Sheet."); location.reload(); };
   if(lfRetry) lfRetry.onclick = ()=>location.reload();
   box.querySelector("#lfConnect").onclick = async ()=>{
     const url = box.querySelector("#lfUrl").value.trim(), err = box.querySelector("#lfSheetErr");
@@ -1128,7 +1142,7 @@ if(!BUILTIN_GAMES){
     err.textContent = "Checking…";
     const res = await sheetCall(url, { action:"read" });
     if(!res.ok || !isBattleList(res.games)){ err.textContent = res.message || "The sheet didn't answer."; return; }
-    localStorage.setItem(SHEET_CONN, JSON.stringify({url}));
+    localStorage.setItem(SHEET_CONN, JSON.stringify({url})); localStorage.removeItem(OWN_KEY);
     sessionStorage.setItem("rs-flash","🔗 Connected to the Google Sheet."); location.reload();
   };
   BUILTIN_GAMES = await new Promise(resolve=>{
@@ -1170,7 +1184,7 @@ function loadWorking(){
   try{
     const w=JSON.parse(localStorage.getItem(WORK_KEY)||"null");
     if(w && Array.isArray(w.games)){
-      if(w.base===BASE || w.base===LEGACY_BASE) return w.games;
+      if(w.base===BASE || w.base===LEGACY_BASE || OWN) return w.games;
       if(SHEET.active && w.sheet){ STALE = true; return w.games; }
     }
   }catch(e){}
@@ -1181,28 +1195,29 @@ function saveWorking(games){ try{ localStorage.setItem(WORK_KEY, JSON.stringify(
 // Save a new list of battles. Always kept in this browser first; with a sheet connected it's then written to
 // the sheet (and the local copy cleared once that works). If the sheet write fails, the edits stay here and
 // the yellow banner offers "Save to sheet" again.
-async function persist(list, { force=false }={}){
+async function persist(list, { force=false, fromBanner=false }={}){
   if(!saveWorking(list)) return { ok:false, message:"This browser is out of storage space. Download battles.json, then try again." };
   if(!SHEET.active) return { ok:true };
-  const res = await sheetWrite(list, force);
+  const res = await sheetWrite(list, force, fromBanner);
+  if(res.cancelled) return { ok:false, kept:true, cancelled:true };
   if(res.ok){ clearWorking(); sessionStorage.setItem("rs-flash", "✔ Saved to the Google Sheet."); return { ok:true }; }
   if(res.skipped){ sessionStorage.setItem("rs-flash", "✔ Saved in this browser only. It isn't in the Google Sheet yet."); sessionStorage.setItem("rs-sheet-local", "1"); return { ok:false, kept:true }; }
   sessionStorage.setItem("rs-sheet-msg", res.message || "Couldn't save to the sheet.");
   if(res.error==="conflict") sessionStorage.setItem("rs-sheet-conflict", "1");
   return { ok:false, kept:true, message:res.message };
 }
-async function sheetWrite(list, force){
+async function sheetWrite(list, force, fromBanner){
   let key = sheetPass();
-  if(!key){ key = await askPassphrase(); if(!key) return { ok:false, skipped:true }; }
+  if(!key){ key = await askPassphrase(fromBanner); if(!key) return fromBanner ? { ok:false, cancelled:true } : { ok:false, skipped:true }; }
   const res = await sheetCall(SHEET.url, { action:"write", key, games:list.map(cleanBattle), baseVersion:SHEET.version, force:!!force }, 45000);
   if(res.error==="passphrase") localStorage.removeItem(SHEET_PASS);
   return res;
 }
 // small password dialog (the sheet's passphrase is remembered on this device once it works)
-function askPassphrase(){
+function askPassphrase(fromBanner){
   return new Promise(resolve=>{
     const box=document.createElement("div"); box.className="lightbox"; box.id="passBox"; box.setAttribute("role","dialog"); box.setAttribute("aria-label","Sheet passphrase");
-    box.innerHTML=`<form class="cbx"><b class="serif" style="font-size:19px">Save to the Google Sheet?</b><p style="margin:0;color:var(--ink-2);font-size:14px">Enter the group's passphrase to add this to the shared Google Sheet, so everyone sees it. Ask Tom if you don't have it; it's remembered on this device.</p><p style="margin:0;color:var(--ink-2);font-size:14px"><b>No passphrase?</b> That's fine. Save in this browser only: you'll still see it in your stats, and you can add it to the sheet later from the yellow banner.</p><input type="password" autocomplete="current-password" aria-label="Passphrase" placeholder="Passphrase (optional)" style="font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghost" data-x style="margin-top:0">Save in this browser only</button><button type="submit" class="primary sm">Save to sheet</button></div></form>`;
+    box.innerHTML=`<form class="cbx"><b class="serif" style="font-size:19px">Save to the Google Sheet?</b><p style="margin:0;color:var(--ink-2);font-size:14px">Enter the group's passphrase to add this to the shared Google Sheet, so everyone sees it. Ask Tom if you don't have it; it's remembered on this device.</p>${fromBanner?"":`<p style="margin:0;color:var(--ink-2);font-size:14px"><b>No passphrase?</b> That's fine. Save in this browser only: you'll still see it in your stats, and you can add it to the sheet later from the yellow banner.</p>`}<input type="password" autocomplete="current-password" aria-label="Passphrase" placeholder="${fromBanner?"Passphrase":"Passphrase (optional)"}" style="font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghost" data-x style="margin-top:0">${fromBanner?"Cancel":"Save in this browser only"}</button><button type="submit" class="primary sm">Save to sheet</button></div></form>`;
     document.body.appendChild(box);
     const inp=box.querySelector("input"), done=v=>{ box.remove(); resolve(v); };
     box.querySelector("form").onsubmit=e=>{ e.preventDefault(); const v=inp.value.trim(); if(v){ localStorage.setItem(SHEET_PASS, v); done(v); } };
@@ -1228,6 +1243,36 @@ if(SHEET.active){
   if(rl) rl.innerHTML="Add each warlord's points and clan, then press <b>Record battle</b>. It's saved to the group's <b>Google Sheet</b>, so everyone sees it on their next visit. That needs the group's passphrase (ask Tom). It's optional: without it, the battle is saved in this browser only.";
   if(ll) ll.innerHTML="Every battle in one editable table. Click a cell to change it, then press <b>Save changes</b>; edits go straight to the group's <b>Google Sheet</b> (with the passphrase; without it they're kept in this browser only). A <b>?</b> in Points means the score wasn't recorded.";
   const mn=document.getElementById("sheetMenuNote"); if(mn) mn.textContent="Connected · battles load and save here";
+}
+// First visit: how to use the page (connect to the group's sheet, look around, or start fresh with your own
+// battles). Hidden for good after any choice or the X; not shown once someone can already save to the sheet.
+const INTRO_KEY = "rs-intro-done";
+if(!localStorage.getItem(INTRO_KEY) && !OWN && !(SHEET.active && sheetPass())){
+  const where = SHEET.active ? "our group's <b>Google Sheet</b>" : "<code>battles.json</code>";
+  document.querySelector('.screen[data-screen="stats"]').insertAdjacentHTML("afterbegin",
+    `<div class="intro" id="introBox" role="region" aria-label="Getting started"><button type="button" class="ix" id="introX" aria-label="Dismiss" title="Dismiss">✕</button>
+      <h2 class="serif">Welcome to the Scroll of Honor</h2>
+      <p>These are our group's ${GAMES.length} battles, loaded from ${where}. How would you like to use the page?</p>
+      <div class="ich">
+        ${groupSheet ? `<button type="button" class="ico" data-intro="sheet"><b>🔗 Connect to our private sheet</b><span>Enter the group's passphrase so the battles you record are saved for everyone.</span></button>` : ""}
+        <button type="button" class="ico" data-intro="default"><b>👀 Continue with the default</b><span>Browse the stats. Anything you record is saved in this browser only${SHEET.active?" until you add the passphrase":""}.</span></button>
+        <button type="button" class="ico" data-intro="fresh"><b>🗑 Start fresh with my own battles</b><span>An empty scoreboard for your own group, kept in this browser. The group's battles aren't changed.</span></button>
+      </div></div>`);
+  const box = document.getElementById("introBox");
+  const close = ()=>{ localStorage.setItem(INTRO_KEY, "1"); box.remove(); };
+  document.getElementById("introX").onclick = close;
+  box.addEventListener("click", e=>{
+    const b = e.target.closest("[data-intro]"); if(!b) return;
+    if(b.dataset.intro==="default"){ close(); toast("You can connect to the sheet later from Ledger → Data → 🔗 Google Sheet…"); }
+    if(b.dataset.intro==="sheet"){ close(); openSheetBox(); const pass=document.getElementById("shPass"); if(pass && document.getElementById("shUrl").value) pass.focus(); }
+    if(b.dataset.intro==="fresh"){
+      if(!confirm("Start with an empty scoreboard in this browser? The group's battles (and the Google Sheet) aren't changed, and Ledger → Data → Clear data → Reset this browser brings them back.")) return;
+      localStorage.setItem(INTRO_KEY, "1"); localStorage.setItem(OWN_KEY, "1");
+      localStorage.setItem(SHEET_CONN, JSON.stringify({url:""})); localStorage.removeItem(SHEET_PASS); localStorage.removeItem(PICKED_KEY);
+      localStorage.setItem(WORK_KEY, JSON.stringify({ base:"own", games:[] }));
+      sessionStorage.setItem("rs-flash", "Started fresh. Record your first battle!"); location.hash = "stats"; location.reload();
+    }
+  });
 }
 // no battles yet (a new group, or someone pressed Start fresh): one welcome panel instead of empty charts
 if(!GAMES.length){
@@ -1753,32 +1798,34 @@ eloChart();
   if(!scored.some(r=>!r.g.partial)){ document.getElementById("awards").innerHTML=`<p class="nodata">No battles yet.</p>`; return; }
   const reg = players.filter(p=>!p.prov);
   const by = (arr,f,dir=-1)=>[...arr].filter(p=>f(p)!=null).sort((a,b)=>(f(a)-f(b))*dir)[0];
-  const lowest = scored.filter(r=>!r.g.partial).reduce((a,b)=>b.score<a.score?b:a);
-  const margins = GAMES.filter(g=>!g.partial).map(g=>{const s=[...g.rows].sort((a,b)=>b.score-a.score); return {g, w:s[0], m:s[0].score-s[1].score};});
-  const blow = margins.reduce((a,b)=>b.m>a.m?b:a);
-  const close = margins.filter(x=>x.m>0).reduce((a,b)=>b.m<a.m?b:a);
+  // with only a battle or two some awards have no winner yet; those are simply left out
+  const pick = (arr,better)=>arr.length ? arr.reduce((a,b)=>better(b,a)?b:a) : undefined;
+  const lowest = pick(scored.filter(r=>!r.g.partial),(b,a)=>b.score<a.score);
+  const margins = GAMES.filter(g=>!g.partial && g.rows.length>=2).map(g=>{const s=[...g.rows].sort((a,b)=>b.score-a.score); return {g, w:s[0], m:s[0].score-s[1].score};});
+  const blow = pick(margins,(b,a)=>b.m>a.m);
+  const close = pick(margins.filter(x=>x.m>0),(b,a)=>b.m<a.m);
   const iron = by(players,p=>p.games);
-  const consistent = by(reg.filter(p=>p.scores.length>=3),p=>{const a=mean(p.scores);return Math.sqrt(mean(p.scores.map(x=>(x-a)**2)));},1);
   const sd = p=>{const a=mean(p.scores);return Math.sqrt(mean(p.scores.map(x=>(x-a)**2)));};
+  const consistent = by(reg.filter(p=>p.scores.length>=3),sd,1);
   const climber = by(players.filter(p=>p.history.length>=2),p=>{const h=p.history;return h[h.length-1].elo-h[h.length-2].elo;});
-  const climbAmt = climber.history.at(-1).elo-climber.history.at(-2).elo;
-  const ronin = reg[reg.length-1];
+  const climbAmt = climber ? climber.history.at(-1).elo-climber.history.at(-2).elo : 0;
+  const ronin = reg.length>1 ? reg[reg.length-1] : undefined;
   const lastPlace = {}; GAMES.filter(g=>!g.partial).forEach(g=>{const mn=Math.min(...g.rows.map(r=>r.score)); g.rows.filter(r=>r.score===mn).forEach(r=>lastPlace[r.name]=(lastPlace[r.name]||0)+1);});
   const lp = Object.entries(lastPlace).sort((a,b)=>b[1]-a[1])[0];
   const mostWins = by(players,p=>p.wins);
   const A = [
-    ["crown","The Shogun",reg[0].name,`Highest rating among regulars (${fmtR(reg[0].elo)}).`],
-    ["scroll","Most Victories",mostWins.name,`${mostWins.wins} wins in ${mostWins.games} games${players.filter(p=>p.wins===mostWins.wins).length>1?" (tied with "+players.filter(p=>p.wins===mostWins.wins&&p!==mostWins).map(p=>p.name).join(", ")+")":""}.`],
-    ["katana","Legendary Conquest",topScore.name,`${topScore.score} VP in game ${topScore.game}, the highest score ever recorded.`],
-    ["wave","Tsunami",blow.w.name,`Won game ${blow.g.n} by ${blow.m} points, the biggest winning margin.`],
-    ["lantern","Photo Finish",close.w.name,`Won game ${close.g.n} by just ${close.m} point${close.m>1?"s":""}.`],
-    ["shield","Iron Samurai",iron.name,`Played ${iron.games} of ${GAMES.length} recorded games.`],
-    ["sake","Steady Hand",consistent.name,`Most consistent scores among regulars (± ${sd(consistent).toFixed(1)} VP).`],
-    ["oni","Dishonored",lowest.name,`Only ${lowest.score} VP in game ${lowest.game}, the lowest score recorded.`],
-    ["oni","The Ronin",ronin.name,`Lowest rating among regulars (${fmtR(ronin.elo)}).`],
-    ["oni","Bottom of the Pond",lp[0],`Finished last ${lp[1]} time${lp[1]>1?"s":""}.`],
-    ["crown","Rising Star",climber.name,`Biggest rating gain in their most recent battle (+${climbAmt.toFixed(1)}).`],
-  ];
+    reg[0] && ["crown","The Shogun",reg[0].name,`Highest rating among regulars (${fmtR(reg[0].elo)}).`],
+    mostWins && ["scroll","Most Victories",mostWins.name,`${mostWins.wins} wins in ${mostWins.games} games${players.filter(p=>p.wins===mostWins.wins).length>1?" (tied with "+players.filter(p=>p.wins===mostWins.wins&&p!==mostWins).map(p=>p.name).join(", ")+")":""}.`],
+    topScore && topScore.name && ["katana","Legendary Conquest",topScore.name,`${topScore.score} VP in game ${topScore.game}, the highest score ever recorded.`],
+    blow && ["wave","Tsunami",blow.w.name,`Won game ${blow.g.n} by ${blow.m} points, the biggest winning margin.`],
+    close && ["lantern","Photo Finish",close.w.name,`Won game ${close.g.n} by just ${close.m} point${close.m>1?"s":""}.`],
+    iron && ["shield","Iron Samurai",iron.name,`Played ${iron.games} of ${GAMES.length} recorded games.`],
+    consistent && ["sake","Steady Hand",consistent.name,`Most consistent scores among regulars (± ${sd(consistent).toFixed(1)} VP).`],
+    lowest && ["oni","Dishonored",lowest.name,`Only ${lowest.score} VP in game ${lowest.game}, the lowest score recorded.`],
+    ronin && ["oni","The Ronin",ronin.name,`Lowest rating among regulars (${fmtR(ronin.elo)}).`],
+    lp && ["oni","Bottom of the Pond",lp[0],`Finished last ${lp[1]} time${lp[1]>1?"s":""}.`],
+    climber && ["crown","Rising Star",climber.name,`Biggest rating gain in their most recent battle (+${climbAmt.toFixed(1)}).`],
+  ].filter(Boolean);
   document.getElementById("awards").innerHTML = A.map(([i,t,w,d])=>`<div class="award"><div class="ico">${ICONS[i]}</div><div><h3 class="serif">${t}</h3><div class="who">${w}</div><p>${d}</p></div></div>`).join("");
 })();
 
@@ -2438,7 +2485,7 @@ function openClearBox(){
       if(!b) return;
       if(b.dataset.clear==="reset"){
         if(!confirm("Throw away every battle and edit saved only in this browser? This can't be undone.")) return;
-        clearWorking(); localStorage.removeItem(PICKED_KEY); location.reload();
+        clearWorking(); localStorage.removeItem(PICKED_KEY); localStorage.removeItem(OWN_KEY); location.reload();
       }
       if(b.dataset.clear==="fresh"){
         if(!confirm(SHEET.active ? `Remove all ${GAMES.length} battles from the Google Sheet? Everyone will see an empty page. Download battles.json first if you want a copy.` : `Remove all ${GAMES.length} battles? You can still press Undo all in the yellow banner until you download battles.json.`)) return;
@@ -2483,7 +2530,7 @@ function openSheetBox(){
     $("shConnect").onclick=async ()=>{
       const read=await test(); if(!read) return;
       const {url,key}=vals();
-      localStorage.setItem(SHEET_CONN, JSON.stringify({url})); if(key) localStorage.setItem(SHEET_PASS,key); else localStorage.removeItem(SHEET_PASS);
+      localStorage.setItem(SHEET_CONN, JSON.stringify({url})); localStorage.removeItem(OWN_KEY); if(key) localStorage.setItem(SHEET_PASS,key); else localStorage.removeItem(SHEET_PASS);
       if(!read.games.length && GAMES.length && confirm(`The sheet is empty. Copy the ${GAMES.length} battles on this page into it?`)){ await push(true); return; }
       sessionStorage.setItem("rs-flash","🔗 Connected to the Google Sheet."); location.reload();
     };
@@ -2494,12 +2541,12 @@ function openSheetBox(){
       say("Copying battles into the sheet…");
       const res=await sheetCall(url,{action:"write",key,games:GAMES.map(cleanBattle),force:true},60000);
       if(!res.ok){ say(res.message||"Couldn't write to the sheet.","err"); return; }
-      localStorage.setItem(SHEET_CONN, JSON.stringify({url})); localStorage.setItem(SHEET_PASS,key); clearWorking();
+      localStorage.setItem(SHEET_CONN, JSON.stringify({url})); localStorage.removeItem(OWN_KEY); localStorage.setItem(SHEET_PASS,key); clearWorking();
       sessionStorage.setItem("rs-flash",`✔ Copied ${res.battles} battles into the Google Sheet.`); location.reload();
     }
     $("shPush").onclick=()=>push(false);
     $("shGroup").onclick=()=>{
-      localStorage.removeItem(SHEET_CONN);   // unsaved battles stay and can be saved to the sheet from the banner
+      localStorage.removeItem(SHEET_CONN); localStorage.removeItem(OWN_KEY);   // unsaved battles stay and can be saved to the sheet from the banner
       sessionStorage.setItem("rs-flash","🔗 Connected to the group's Google Sheet."); location.reload();
     };
     $("shOff").onclick=()=>{
@@ -2542,16 +2589,17 @@ function loadBackup(file, onError){
     note.innerHTML=`<span>⚠ <b>Couldn't load the Google Sheet:</b> ${escHtml(SHEET.error)} Showing the copy from <code>battles.json</code> instead; new battles are kept in this browser.</span><span class="pb"><button type="button" class="ghost" data-open-sheet>Google Sheet settings</button></span>`;
     bar.before(note);
   }
-  if(!HAS_CHANGES){ bar.hidden=true; sessionStorage.removeItem("rs-sheet-conflict"); return; }
+  if(!HAS_CHANGES || (OWN && !GAMES.length)){ bar.hidden=true; sessionStorage.removeItem("rs-sheet-conflict"); return; }
   if(SHEET.active){
     bar.hidden=false;
     bar.innerHTML=`<span>✎ <b>Saved in this browser only, not in the Google Sheet yet.</b> ${conflict?"Someone else changed the sheet since these edits were made. Saving will replace the sheet with this version; Undo all keeps theirs instead.":(sheetMsg&&!localOnly?escHtml(sheetMsg)+" ":"")+"Press <b>⬆ Save to sheet</b> and enter the passphrase to share it, or download <code>battles.json</code> and send it to <b>Tom</b>."}</span>
-      <span class="pb"><button type="button" class="primary sm" id="pbSheet">⬆ Save to sheet</button><button type="button" class="ghost" id="pbDl">⬇ battles.json</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
+      <span class="pb"><button type="button" class="primary sm" id="pbSheet" title="${sheetPass()?"":"You'll be asked for the group's passphrase"}">⬆ Save to sheet${sheetPass()?"":"…"}</button><button type="button" class="ghost" id="pbDl">⬇ battles.json</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
     document.getElementById("pbDl").onclick=()=>downloadDataFile();
     document.getElementById("pbSheet").onclick=async ()=>{
       if(conflict && !confirm("Replace the Google Sheet with the battles on this page? Changes others made since will be overwritten.")) return;
-      const b=document.getElementById("pbSheet"); b.disabled=true; b.textContent="Saving…";
-      const res=await persist(GAMES.map(cleanBattle), { force:conflict });
+      const b=document.getElementById("pbSheet"), label=b.textContent; b.disabled=true; b.textContent="Saving…";
+      const res=await persist(GAMES.map(cleanBattle), { force:conflict, fromBanner:true });
+      if(res.cancelled){ b.disabled=false; b.textContent=label; return; }
       if(res.ok){ sessionStorage.removeItem("rs-sheet-conflict"); }
       location.reload();
     };
@@ -2564,10 +2612,11 @@ function loadBackup(file, onError){
   const removed=Math.max(0, BUILTIN_GAMES.length - GAMES.filter(g=>!g.saved).length);
   const parts=[added&&`${added} new battle${added>1?"s":""}`, changed&&`${changed} edited`, removed&&`${removed} deleted`].filter(Boolean);
   bar.hidden=false;
-  bar.innerHTML=`<span>✎ <b>Not saved to the file yet:</b> ${parts.join(", ")||"edits"}. Download <code>battles.json</code> and send it to <b>Tom</b> (or upload it to the <code>data</code> folder on GitHub) so everyone sees ${added+changed+removed>1?"them":"it"}.</span>
+  bar.innerHTML= OWN ? `<span>✎ <b>Your own battles</b> (${GAMES.length}) are saved in this browser only. Download <code>battles.json</code> now and then to keep a copy.</span>
+    <span class="pb"><button type="button" class="primary sm" id="pbDownload">⬇ Download battles.json</button></span>` : `<span>✎ <b>Not saved to the file yet:</b> ${parts.join(", ")||"edits"}. Download <code>battles.json</code> and send it to <b>Tom</b> (or upload it to the <code>data</code> folder on GitHub) so everyone sees ${added+changed+removed>1?"them":"it"}.</span>
     <span class="pb"><button type="button" class="primary sm" id="pbDownload">⬇ Download battles.json</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
-  document.getElementById("pbDownload").onclick=()=>{ downloadDataFile(); bar.querySelector("span").innerHTML="✔ Downloaded <b>battles.json</b>. Text or email it to <b>Tom</b>. Or on GitHub, open the <code>data</code> folder → <b>Add file → Upload files</b>, drop it in and commit; the site updates in about a minute."; };
-  document.getElementById("pbUndo").onclick=()=>{ if(confirm("Throw away every new battle and edit that isn't in the file? This can't be undone.")){ clearWorking(); location.reload(); } };
+  document.getElementById("pbDownload").onclick=()=>{ downloadDataFile(); if(OWN){ toast("✔ Downloaded battles.json"); return; } bar.querySelector("span").innerHTML="✔ Downloaded <b>battles.json</b>. Text or email it to <b>Tom</b>. Or on GitHub, open the <code>data</code> folder → <b>Add file → Upload files</b>, drop it in and commit; the site updates in about a minute."; };
+  if(!OWN) document.getElementById("pbUndo").onclick=()=>{ if(confirm("Throw away every new battle and edit that isn't in the file? This can't be undone.")){ clearWorking(); location.reload(); } };
 })();
 
 /* =========================================================
