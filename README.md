@@ -65,11 +65,13 @@ Never put the passphrase in either place: the repo is public.
 
 ### The welcome prompt
 
-On their first visit, people see a prompt on the Stats page with three choices: **Connect to our private
+On their first visit, people see a prompt on the Stats page with four choices: **Connect to our private
 sheet** (opens the Google Sheet dialog for the passphrase), **Continue with the default** (browse; anything
-recorded stays in their browser), or **Start fresh with my own battles** (an empty scoreboard kept only in
-that browser; the group's battles and the sheet aren't touched, and **Clear data → Reset this browser**
-brings them back). The ✕ dismisses it. It doesn't come back once a choice is made.
+recorded stays in their browser), **Connect your own sheet** (paste the script link of another group's sheet),
+or **Start fresh with my own battles** (an empty scoreboard kept only in that browser; the group's battles and
+the sheet aren't touched, and **Clear data → Reset this browser** brings them back). The ✕ dismisses it. It
+only comes back in a new browser, after clearing browser data, or from the FAQ's **Show the welcome prompt
+again**.
 
 ### Good to know
 

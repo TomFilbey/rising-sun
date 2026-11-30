@@ -378,6 +378,7 @@
   .intro .ico:hover{border-color:var(--sun)}
   .intro .ico b{font-size:15px}
   .intro .ico span{font-size:13.5px;color:var(--ink-2);line-height:1.4}
+  .intro .inote{margin:12px 0 0;font-size:13px;color:var(--ink-3)}
   /* ---------- Google Sheet dialog ---------- */
   #sheetBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px;width:min(580px,100%);display:flex;flex-direction:column;gap:10px}
   #sheetBox .sstat{margin:0;font-size:14px;color:var(--ink-2)}
@@ -1100,7 +1101,7 @@
     <details><summary>Is the Google Sheet public?</summary><p>No. The sheet is shared with no one; this page only talks to a small script inside it. Anyone with the page can read the battles (the stats are public anyway), but saving needs the passphrase.</p></details>
     <details><summary>What does the page keep in my browser?</summary><p>Battles you haven't saved to the sheet yet, the passphrase once you've entered it, and your Night and Petals choices. Nothing is sent anywhere except to the group's sheet. <b>Ledger → Data → 🗑 Clear data → Reset this browser</b> wipes it.</p></details>
     <details><summary>Can I download the battles?</summary><p>Yes, from <b>Ledger → Data</b>: <b>⬇ Download battles.json</b> (every battle, in the page's own format), <b>📊 Export spreadsheet</b> (opens in Excel or Google Sheets) or <b>📋 Copy all as text</b> for the group chat.</p></details>
-    <details><summary>Can I use this for my own group?</summary><p>For a quick try, choose <b>Start fresh with my own battles</b> in the welcome prompt: an empty scoreboard kept in your browser only. For a permanent site, copy the <a href="https://github.com/TomFilbey/rising-sun" target="_blank" rel="noopener">GitHub repo</a> and follow the <a href="https://github.com/TomFilbey/rising-sun#google-sheet" target="_blank" rel="noopener">Google Sheet setup steps</a> to give your group its own sheet.</p>
+    <details><summary>Can I use this for my own group?</summary><p>For a quick try, choose <b>Start fresh with my own battles</b> in the welcome prompt: an empty scoreboard kept in your browser only. If your group already has its own sheet (set up with the same script), choose <b>Connect your own sheet</b> and paste its link. For a permanent site, copy the <a href="https://github.com/TomFilbey/rising-sun" target="_blank" rel="noopener">GitHub repo</a> and follow the <a href="https://github.com/TomFilbey/rising-sun#google-sheet" target="_blank" rel="noopener">Google Sheet setup steps</a> to give your group its own sheet.</p>
       <p><button type="button" class="ghost" id="faqIntro">Show the welcome prompt again</button></p></details>
 
     <h3 class="serif">Something wrong?</h3>
@@ -1309,15 +1310,18 @@ if(!localStorage.getItem(INTRO_KEY) && !OWN && !(SHEET.active && sheetPass())){
       <p>These are our group's ${GAMES.length} battles, loaded from ${where}. How would you like to use the page?</p>
       <div class="ich">
         ${groupSheet ? `<button type="button" class="ico" data-intro="sheet"><b>🔗 Connect to our private sheet</b><span>The most accurate, up-to-date battles. The passphrase is only needed to save new battles.</span></button>` : ""}
-        <button type="button" class="ico" data-intro="default"><b>👀 Continue with the default</b><span>Browse the stats. Anything you record is saved in this browser only${SHEET.active?" until you add the passphrase":""}.</span></button>
-        <button type="button" class="ico" data-intro="fresh"><b>🗑 Start fresh with my own battles</b><span>An empty scoreboard for your own group, kept in this browser. The group's battles aren't changed.</span></button>
-      </div></div>`);
+        <button type="button" class="ico" data-intro="default"><b>Continue with the default</b><span>Browse our default stats, periodically updated. Anything you record is saved in this browser only.</span></button>
+        <button type="button" class="ico" data-intro="own"><b>🔗 Connect your own sheet</b><span>Already set up a Google Sheet for your group? Paste its script link. The setup steps are on GitHub.</span></button>
+        <button type="button" class="ico" data-intro="fresh"><b>Start fresh with my own battles</b><span>An empty scoreboard for your own group, kept in this browser. The group's battles aren't changed.</span></button>
+      </div>
+      <p class="inote">You won't see this again in this browser once you pick an option or close it. It only comes back in a new browser or after clearing your browser data. Everything here is also under <b>Ledger → Data</b>.</p></div>`);
   const box = document.getElementById("introBox");
   const close = ()=>{ localStorage.setItem(INTRO_KEY, "1"); box.remove(); };
   document.getElementById("introX").onclick = close;
   box.addEventListener("click", e=>{
     const b = e.target.closest("[data-intro]"); if(!b) return;
     if(b.dataset.intro==="default"){ close(); toast("You can connect to the sheet later from Ledger → Data → 🔗 Google Sheet…"); }
+    if(b.dataset.intro==="own"){ close(); openSheetBox(); const url=document.getElementById("shUrl"); url.value=""; document.getElementById("shPass").value=""; url.focus(); }
     if(b.dataset.intro==="sheet"){ close(); openSheetBox(); const pass=document.getElementById("shPass"); if(pass && document.getElementById("shUrl").value) pass.focus(); }
     if(b.dataset.intro==="fresh"){
       if(!confirm("Start with an empty scoreboard in this browser? The group's battles (and the Google Sheet) aren't changed, and Ledger → Data → Clear data → Reset this browser brings them back.")) return;
