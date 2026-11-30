@@ -279,9 +279,11 @@
   .tabs .tab:hover{color:#fff}
   .tabs .tab.on{color:#fff;border-bottom-color:#f3d98b}
   .screen[hidden],header.hero[hidden]{display:none}
-  .pending{position:relative;z-index:2;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;max-width:1150px;margin:14px auto 0;padding:10px 16px;border-radius:12px;background:#fff3cf;border:1px solid #e6c766;color:#3b2f10;font-size:14px}
+  .pending{position:relative;z-index:2;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;width:calc(100% - 36px);max-width:1114px;margin:14px auto 0;padding:10px 14px;border-radius:12px;background:#fff3cf;border:1px solid #e6c766;color:#3b2f10;font-size:14px}
   .pending[hidden]{display:none}
-  .pending .pb{display:flex;gap:8px;align-items:center}
+  .pending > span:first-child{flex:1 1 420px}   /* text takes the room; the buttons stay beside it */
+  .pending .pb{display:flex;gap:8px;align-items:center;flex:0 0 auto;white-space:nowrap}
+  .pending:not([hidden]) + main{padding-top:0}   /* sit close to the panel below */
   .pending .pb button{margin-top:0}
   button.primary.sm{font-size:13.5px;padding:7px 14px}
   button.primary:disabled{opacity:.45;cursor:default}
@@ -498,7 +500,7 @@
     .tabs{padding:0 6px;gap:0}
     .tabs .brand{display:none}
     .tabs .tab{flex:1;text-align:center;font-size:13px;padding:12px 6px 10px}
-    .pending{margin:10px 10px 0;font-size:13px}
+    .pending{margin:10px auto 0;font-size:13px}
     .podium{grid-template-columns:1fr;gap:10px}
     .pod.p1{order:-1}
     .pod .hanko{width:36px;height:36px;font-size:20px}
