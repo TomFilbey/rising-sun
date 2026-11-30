@@ -332,6 +332,21 @@
   .copyb:hover{border-color:var(--ink-3);color:var(--ink)}
   #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:60;background:#1d1a16;color:#f6efe0;padding:10px 16px;border-radius:22px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
   #toast.show{opacity:1;transform:translate(-50%,0)}
+  /* ---------- no battles yet ---------- */
+  body.nobattles .screen[data-screen="stats"] section{display:none}
+  .welcome{margin:28px auto;max-width:760px;padding:28px 30px;border-radius:14px;background:var(--paper);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.08);text-align:center}
+  .welcome h2{margin:0 0 8px;font-size:28px}
+  .welcome p{color:var(--ink-2);margin:0 auto 16px;max-width:560px}
+  .welcome .wb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .welcome .wb a{text-decoration:none;display:inline-block}
+  .welcome a.primary{font-weight:700;font-size:15px;background:var(--sun);color:#fff;border-radius:22px;padding:10px 22px}
+  .welcome a.ghost{font-size:14px;color:var(--ink-2);border:1px solid var(--line);border-radius:22px;padding:9px 18px}
+  .nodata{color:var(--ink-3);font-style:italic;margin:6px 0}
+  /* ---------- clear data dialog ---------- */
+  #clearBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px;width:min(560px,100%);display:flex;flex-direction:column;gap:12px}
+  #clearBox .opt{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  #clearBox .opt p{margin:0;color:var(--ink-2);font-size:14px}
+  #clearBox .danger{font:inherit;font-weight:700;font-size:13.5px;background:#7a2418;border:0;color:#fff;border-radius:22px;padding:7px 14px;cursor:pointer}
   #copyBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:18px;width:min(560px,100%);display:flex;flex-direction:column;gap:10px}
   #copyBox .cbx p{margin:0;font-size:13.5px;color:var(--ink-2)}
   #copyBox textarea{font:13px/1.45 Consolas,monospace;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--card);color:var(--ink);resize:vertical}
@@ -1001,7 +1016,7 @@ const START_ORDER = { Koi:1, Sun:2, Lotus:3, Turtle:4, Dragonfly:5, Fox:6, Bonsa
 // Battle data comes from data/battles.json next to this page (the copy on GitHub is the official one).
 // Anything recorded or edited here is kept as a "working copy" in this browser until it's downloaded.
 const DATA_FILE = "data/battles.json";
-const isBattleList = l => Array.isArray(l) && l.length>0 && l.every(g=>g && Array.isArray(g.results));
+const isBattleList = l => Array.isArray(l) && l.every(g=>g && Array.isArray(g.results));   // [] is fine: no battles yet
 let BUILTIN_GAMES = null;
 try{
   const r = await fetch(DATA_FILE, { cache:"no-cache" });
@@ -1070,6 +1085,12 @@ const sameData = (a,b) => JSON.stringify(a.map(cleanBattle)) === JSON.stringify(
 const HAS_CHANGES = !!WORKING && !sameData(WORKING, BUILTIN_GAMES);
 const GAMES = (WORKING || BUILTIN_GAMES).map(cleanBattle).map(g=>({ ...g, saved: !!g.id && !BUILTIN_IDS.has(g.id) }));
 GAMES.forEach((g,i)=> g.n = i+1);
+// no battles yet (a new group, or someone pressed Start fresh): one welcome panel instead of empty charts
+if(!GAMES.length){
+  document.body.classList.add("nobattles");
+  document.querySelector('.screen[data-screen="stats"]').insertAdjacentHTML("afterbegin",
+    `<div class="welcome"><h2 class="serif">No battles yet</h2><p>Record your first battle and the ratings, awards, Honor Track and every chart will fill in from there.</p><div class="wb"><a class="primary" href="#record">⚔ Record a Battle</a><a class="ghost filebtn" href="#ledger">📒 Load battles.json</a></div></div>`);
+}
 
 /* =========================================================
    HOVER INFO for Kami & card sets / expansions
@@ -1259,10 +1280,11 @@ const seal = (t, sm=true) => `<span class="seal${sm?" sm":""}" style="background
    ========================================================= */
 const allRows = GAMES.flatMap(g => g.rows.map(r => ({...r, game:g.n, g})));
 const scored = allRows.filter(r => r.score!=null);
-const topScore = scored.reduce((a,b)=> b.score>a.score?b:a);
-const lowScore = scored.filter(r=>!r.g.partial).reduce((a,b)=> b.score<a.score?b:a);   // the most dishonorable showing
+const NOBODY = { score:0, name:"" };   // stands in when there are no battles yet
+const topScore = scored.length ? scored.reduce((a,b)=> b.score>a.score?b:a) : NOBODY;
+const lowScore = scored.filter(r=>!r.g.partial).reduce((a,b)=> !a||b.score<a.score?b:a, null) || NOBODY;   // the most dishonorable showing
 document.getElementById("tiles").innerHTML = [
-  [GAMES.length,"Battles fought"],[players.length,"Warlords"],[topScore.score,"Greatest Glory","high",topScore.name],[lowScore.score,"Deepest Dishonor","low",lowScore.name],[Math.round(mean(GAMES.filter(g=>!g.partial).map(g=>Math.max(...g.rows.map(r=>r.score))))),"Avg winning score"]
+  [GAMES.length,"Battles fought"],[players.length,"Warlords"],[topScore.score,"Greatest Glory","high",topScore.name],[lowScore.score,"Deepest Dishonor","low",lowScore.name],[Math.round(mean(GAMES.filter(g=>!g.partial).map(g=>Math.max(...g.rows.map(r=>r.score)))))||0,"Avg winning score"]
 ].map(([n,l,cls,who])=>`<div class="tile${cls?" "+cls:""}">${cls?`<span class="tk" aria-hidden="true">${cls==="high"?"栄":"恥"}</span>`:""}<div class="n serif" data-n="${n}"${cls==="low"?` data-from="${topScore.score}"`:""}>${cls==="low"?topScore.score:0}</div><div class="l">${l}</div>${who?`<div class="who serif">${who}</div>`:""}</div>`).join("");
 
 const ranked = players.filter(p=>!p.prov);
@@ -1398,7 +1420,7 @@ function setBoardView(n){
   viewN=Math.max(1,Math.min(GAMES.length,n)); boardView=standingsAt(viewN);
   const g=GAMES[viewN-1], latest=viewN===GAMES.length;
   document.getElementById("bSlider").value=viewN;
-  document.getElementById("bLabel").innerHTML = `After <b>Battle ${viewN}</b>${g.date?` (${g.date})`:""}${latest?' <span class="s">· latest</span>':` <span class="s">of ${GAMES.length}</span>`}`;
+  document.getElementById("bLabel").innerHTML = `After <b>Battle ${viewN}</b>${g&&g.date?` (${g.date})`:""}${latest?' <span class="s">· latest</span>':` <span class="s">of ${GAMES.length}</span>`}`;
   document.getElementById("bPrev").disabled = viewN<=1;
   document.getElementById("bNext").disabled = latest;
   document.getElementById("bLatest").hidden = latest;
@@ -1584,6 +1606,7 @@ eloChart();
 
 /* ---------- awards ---------- */
 (function(){
+  if(!scored.some(r=>!r.g.partial)){ document.getElementById("awards").innerHTML=`<p class="nodata">No battles yet.</p>`; return; }
   const reg = players.filter(p=>!p.prov);
   const by = (arr,f,dir=-1)=>[...arr].filter(p=>f(p)!=null).sort((a,b)=>(f(a)-f(b))*dir)[0];
   const lowest = scored.filter(r=>!r.g.partial).reduce((a,b)=>b.score<a.score?b:a);
@@ -1621,6 +1644,7 @@ const HBARS={};
 function redrawBars(){ for(const id in HBARS) hbar(id, ...HBARS[id]); }
 function hbar(elId, items, opts){
   HBARS[elId]=[items,opts];
+  if(!items.length){ document.getElementById(elId).innerHTML=`<p class="nodata">No battles yet.</p>`; return; }
   const {max, fmt=v=>v, color="var(--bar)", range=false, tipFn, step:stepOpt, tickFmt, min=0}=opts;
   const cw=document.getElementById(elId).clientWidth, narrow=cw>0&&cw<700;
   const rowH=30, W=narrow?Math.max(cw,280):1080, m=narrow?{l:92,r:40,t:6,b:24}:{l:130,r:70,t:6,b:24}, H=m.t+m.b+items.length*rowH;
@@ -2244,6 +2268,34 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-copy-all]")){ copyText(allBattlesText(),`all ${GAMES.length} battles`); return; }
   if(e.target.closest("[data-download-json]")){ downloadDataFile(); toast("⬇ Downloaded battles.json."); }
 });
+// "Clear data": either reset this browser, or start over with no battles
+function openClearBox(){
+  let box=document.getElementById("clearBox");
+  if(!box){
+    box=document.createElement("div"); box.id="clearBox"; box.className="lightbox"; box.setAttribute("role","dialog"); box.setAttribute("aria-label","Clear data");
+    box.innerHTML=`<div class="cbx"><b class="serif" style="font-size:20px">Clear data</b>
+      <div class="opt"><b>Reset this browser</b><p>Throws away battles and edits saved only in this browser (anything not yet in a downloaded <code>battles.json</code>) and reloads the battles from the website.</p><button type="button" class="primary sm" data-clear="reset">Reset this browser</button></div>
+      <div class="opt"><b>Start fresh</b><p>Removes every battle so a new group can start from zero. Nothing changes on the website until you download <code>battles.json</code> and upload it.</p><button type="button" class="sm danger" data-clear="fresh">Remove all battles</button></div>
+      <button type="button" class="ghost" data-clear="cancel" style="align-self:flex-end">Cancel</button></div>`;
+    document.body.appendChild(box);
+    box.addEventListener("click",e=>{
+      const b=e.target.closest("[data-clear]");
+      if(e.target===box || (b && b.dataset.clear==="cancel")){ box.hidden=true; return; }
+      if(!b) return;
+      if(b.dataset.clear==="reset"){
+        if(!confirm("Throw away every battle and edit saved only in this browser? This can't be undone.")) return;
+        clearWorking(); localStorage.removeItem(PICKED_KEY); location.reload();
+      }
+      if(b.dataset.clear==="fresh"){
+        if(!confirm(`Remove all ${GAMES.length} battles? You can still press Undo all in the yellow banner until you download battles.json.`)) return;
+        if(!saveWorking([])){ toast("Couldn't save in this browser."); return; }
+        location.hash="stats"; location.reload();
+      }
+    });
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !box.hidden) box.hidden=true; });
+  }
+  box.hidden=false; box.querySelector("[data-clear=reset]").focus();
+}
 function loadBackup(file, onError){
   file.text().then(t=>{
     let list; try{ list=JSON.parse(t); if(list && Array.isArray(list.games)) list=list.games; }catch(e){ list=null; }
@@ -2401,7 +2453,8 @@ function loadBackup(file, onError){
   document.getElementById("ledgerCsv").onclick=downloadCsv;
   // load a battles.json someone sent (or an older backup file)
   document.querySelector("#ledgerSec .ltools").insertAdjacentHTML("beforeend",
-    `<label class="ghost filebtn">Load battles.json<input type="file" id="ledgerLoad" accept=".json,application/json" hidden></label>`);
+    `<label class="ghost filebtn">Load battles.json<input type="file" id="ledgerLoad" accept=".json,application/json" hidden></label><button type="button" class="ghost" id="ledgerClear">🗑 Clear data</button>`);
+  document.getElementById("ledgerClear").onclick=openClearBox;
   document.getElementById("ledgerLoad").onchange=ev=>{ const f=ev.target.files[0]; if(f) loadBackup(f, e=>{ msg.className="fmsg err"; msg.textContent=e; }); };
   addEventListener("beforeunload",ev=>{ if(dirty){ ev.preventDefault(); ev.returnValue=""; } });
   render();

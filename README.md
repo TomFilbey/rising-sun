@@ -34,6 +34,16 @@ downloads every battle as a table (one row per warlord per battle) that opens in
 Mistakes can be fixed on the **📒 Ledger** screen, which shows every battle as an editable table. Then
 download `battles.json` and upload it the same way.
 
+### Clearing data
+
+The Ledger's **🗑 Clear data** button offers two choices:
+
+- **Reset this browser** throws away battles and edits that were only saved in this browser, and
+  reloads the battles from the website.
+- **Start fresh** removes every battle, so another group can use the page for their own games. Download
+  the (now empty) `battles.json` and upload it to their copy of the repo. Until then, **Undo all** in the
+  yellow banner brings the battles back.
+
 ## Previewing on your computer
 
 Browsers won't let a page opened straight from a file load `data/battles.json` by itself. Double-click
