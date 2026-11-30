@@ -1186,13 +1186,14 @@ async function persist(list, { force=false }={}){
   if(!SHEET.active) return { ok:true };
   const res = await sheetWrite(list, force);
   if(res.ok){ clearWorking(); sessionStorage.setItem("rs-flash", "✔ Saved to the Google Sheet."); return { ok:true }; }
+  if(res.skipped){ sessionStorage.setItem("rs-flash", "✔ Saved in this browser only. It isn't in the Google Sheet yet."); sessionStorage.setItem("rs-sheet-local", "1"); return { ok:false, kept:true }; }
   sessionStorage.setItem("rs-sheet-msg", res.message || "Couldn't save to the sheet.");
   if(res.error==="conflict") sessionStorage.setItem("rs-sheet-conflict", "1");
   return { ok:false, kept:true, message:res.message };
 }
 async function sheetWrite(list, force){
   let key = sheetPass();
-  if(!key){ key = await askPassphrase(); if(!key) return { ok:false, message:"Not saved: no passphrase entered. Your changes are kept in this browser." }; }
+  if(!key){ key = await askPassphrase(); if(!key) return { ok:false, skipped:true }; }
   const res = await sheetCall(SHEET.url, { action:"write", key, games:list.map(cleanBattle), baseVersion:SHEET.version, force:!!force }, 45000);
   if(res.error==="passphrase") localStorage.removeItem(SHEET_PASS);
   return res;
@@ -1201,7 +1202,7 @@ async function sheetWrite(list, force){
 function askPassphrase(){
   return new Promise(resolve=>{
     const box=document.createElement("div"); box.className="lightbox"; box.id="passBox"; box.setAttribute("role","dialog"); box.setAttribute("aria-label","Sheet passphrase");
-    box.innerHTML=`<form class="cbx"><b class="serif" style="font-size:19px">Sheet passphrase</b><p style="margin:0;color:var(--ink-2);font-size:14px">Saving to the Google Sheet needs the group's passphrase. Ask Tom if you don't have it. It's remembered on this device.</p><input type="password" autocomplete="current-password" aria-label="Passphrase" style="font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghost" data-x style="margin-top:0">Cancel</button><button type="submit" class="primary sm">Save</button></div></form>`;
+    box.innerHTML=`<form class="cbx"><b class="serif" style="font-size:19px">Save to the Google Sheet?</b><p style="margin:0;color:var(--ink-2);font-size:14px">Enter the group's passphrase to add this to the shared Google Sheet, so everyone sees it. Ask Tom if you don't have it; it's remembered on this device.</p><p style="margin:0;color:var(--ink-2);font-size:14px"><b>No passphrase?</b> That's fine. Save in this browser only: you'll still see it in your stats, and you can add it to the sheet later from the yellow banner.</p><input type="password" autocomplete="current-password" aria-label="Passphrase" placeholder="Passphrase (optional)" style="font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghost" data-x style="margin-top:0">Save in this browser only</button><button type="submit" class="primary sm">Save to sheet</button></div></form>`;
     document.body.appendChild(box);
     const inp=box.querySelector("input"), done=v=>{ box.remove(); resolve(v); };
     box.querySelector("form").onsubmit=e=>{ e.preventDefault(); const v=inp.value.trim(); if(v){ localStorage.setItem(SHEET_PASS, v); done(v); } };
@@ -1224,8 +1225,8 @@ const GAMES = (WORKING || BUILTIN_GAMES).map(cleanBattle).map(g=>({ ...g, saved:
 GAMES.forEach((g,i)=> g.n = i+1);
 if(SHEET.active){
   const rl=document.querySelector("#recordSec .lede"), ll=document.querySelector("#ledgerSec .lede");
-  if(rl) rl.innerHTML="Add each warlord's points and clan, then press <b>Record battle</b>. It's saved to the group's <b>Google Sheet</b>, so everyone sees it on their next visit.";
-  if(ll) ll.innerHTML="Every battle in one editable table. Click a cell to change it, then press <b>Save changes</b>; edits go straight to the group's <b>Google Sheet</b>. A <b>?</b> in Points means the score wasn't recorded.";
+  if(rl) rl.innerHTML="Add each warlord's points and clan, then press <b>Record battle</b>. It's saved to the group's <b>Google Sheet</b>, so everyone sees it on their next visit. That needs the group's passphrase (ask Tom). It's optional: without it, the battle is saved in this browser only.";
+  if(ll) ll.innerHTML="Every battle in one editable table. Click a cell to change it, then press <b>Save changes</b>; edits go straight to the group's <b>Google Sheet</b> (with the passphrase; without it they're kept in this browser only). A <b>?</b> in Points means the score wasn't recorded.";
   const mn=document.getElementById("sheetMenuNote"); if(mn) mn.textContent="Connected · battles load and save here";
 }
 // no battles yet (a new group, or someone pressed Start fresh): one welcome panel instead of empty charts
@@ -2533,6 +2534,7 @@ function loadBackup(file, onError){
   const bar=document.getElementById("pendingBar");
   const flash=sessionStorage.getItem("rs-flash"); if(flash){ sessionStorage.removeItem("rs-flash"); setTimeout(()=>toast(flash),400); }
   const sheetMsg=sessionStorage.getItem("rs-sheet-msg"); sessionStorage.removeItem("rs-sheet-msg");
+  const localOnly=sessionStorage.getItem("rs-sheet-local")==="1"; sessionStorage.removeItem("rs-sheet-local");
   const conflict=STALE || sessionStorage.getItem("rs-sheet-conflict")==="1";
   // a sheet is set up but couldn't be loaded: say so, and that the backup copy is showing
   if(SHEET.url && !SHEET.active){
@@ -2543,8 +2545,9 @@ function loadBackup(file, onError){
   if(!HAS_CHANGES){ bar.hidden=true; sessionStorage.removeItem("rs-sheet-conflict"); return; }
   if(SHEET.active){
     bar.hidden=false;
-    bar.innerHTML=`<span>✎ <b>Not saved to the Google Sheet yet.</b> ${conflict?"Someone else changed the sheet since these edits were made. Saving will replace the sheet with this version; Undo all keeps theirs instead.":(sheetMsg?escHtml(sheetMsg)+" ":"")+"Your changes are kept in this browser until they're saved."}</span>
-      <span class="pb"><button type="button" class="primary sm" id="pbSheet">⬆ Save to sheet</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
+    bar.innerHTML=`<span>✎ <b>Saved in this browser only, not in the Google Sheet yet.</b> ${conflict?"Someone else changed the sheet since these edits were made. Saving will replace the sheet with this version; Undo all keeps theirs instead.":(sheetMsg&&!localOnly?escHtml(sheetMsg)+" ":"")+"Press <b>⬆ Save to sheet</b> and enter the passphrase to share it, or download <code>battles.json</code> and send it to <b>Tom</b>."}</span>
+      <span class="pb"><button type="button" class="primary sm" id="pbSheet">⬆ Save to sheet</button><button type="button" class="ghost" id="pbDl">⬇ battles.json</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
+    document.getElementById("pbDl").onclick=()=>downloadDataFile();
     document.getElementById("pbSheet").onclick=async ()=>{
       if(conflict && !confirm("Replace the Google Sheet with the battles on this page? Changes others made since will be overwritten.")) return;
       const b=document.getElementById("pbSheet"); b.disabled=true; b.textContent="Saving…";
