@@ -1,36 +1,35 @@
 // Quick health check for the Rising Sun stats page. No installs needed, just Node.
-//   node tools/check.mjs              checks ../index.html
-//   node tools/check.mjs other.html   checks a downloaded copy
+//   node tools/check.mjs                 checks data/battles.json and index.html
+//   node tools/check.mjs battles.json    checks a downloaded data file (or an older backup)
 //
 // It verifies:
-//   1. the <script id="battle-data"> block is valid JSON
+//   1. the battle data is valid JSON
 //   2. every battle follows the same rules the Ledger enforces (names, points, clans, Kami, betrayals)
-//   3. every inline <script> compiles (catches typos before anyone opens the page)
+//   3. every inline <script> in index.html compiles (catches typos before anyone opens the page)
+//   4. data/sheet.json (if any) holds only a valid script link, and google-sheet/Code.gs compiles
 // Exit code 0 = all good, 1 = problems found.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const file = resolve(process.argv[2] || resolve(here, "..", "index.html"));
-const html = readFileSync(file, "utf8");
-
+const root = resolve(here, "..");
+const target = process.argv[2];
 const problems = [];
 const warnings = [];
 const CLANS = ["Koi", "Sun", "Lotus", "Turtle", "Dragonfly", "Fox", "Bonsai", "Moon"];
 const PARTIAL = ["winnerOnly", "unknownField"];
 
-// ---- 1. battle data -------------------------------------------------------
-const m = html.match(/<script type="application\/json" id="battle-data">([\s\S]*?)<\/script>/);
+// ---- 1. load the data ------------------------------------------------------
+const file = resolve(target || resolve(root, "data", "battles.json"));
+const html = target ? null : readFileSync(resolve(root, "index.html"), "utf8");
 let games = [];
-if (!m) problems.push('No <script type="application/json" id="battle-data"> block found.');
-else {
-  try { games = JSON.parse(m[1]); }
-  catch (e) { problems.push(`Battle data is not valid JSON: ${e.message}`); }
-}
-if (!Array.isArray(games)) { problems.push("Battle data must be a JSON array."); games = []; }
+try { games = JSON.parse(readFileSync(file, "utf8")); }
+catch (e) { problems.push(`${file} is not valid JSON: ${e.message}`); }
+if (games && Array.isArray(games.games)) games = games.games;   // older backups wrapped the list
+if (!Array.isArray(games)) { problems.push("The battle data must be a JSON array of battles."); games = []; }
 
 // ---- 2. battle rules (mirror of the Ledger's Save checks) -----------------
 const ids = new Set();
@@ -65,21 +64,44 @@ games.forEach((b, i) => {
   const kami = (b.kami || []).map((k) => String(k).toLowerCase());
   if (kami.length > 4) problems.push(`${L}: more than 4 Kami.`);
   if (new Set(kami).size !== kami.length) problems.push(`${L}: a Kami is listed twice.`);
-  if (b.photo !== undefined && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.photo)) problems.push(`${L}: photo is not an inline image.`);
+  if (b.photo !== undefined) warnings.push(`${L}: has a photo, which the page no longer shows (it will be dropped on the next save).`);
 });
 
-// ---- 3. inline scripts compile --------------------------------------------
-const withoutComments = html.replace(/<!--[\s\S]*?-->/g, "");   // the file-map comment mentions <script> tags
-const scripts = [...withoutComments.matchAll(/<script(?![^>]*type="application\/json")[^>]*>([\s\S]*?)<\/script>/g)].map((x) => x[1]);
-scripts.forEach((src, i) => {
-  try { new vm.Script(src, { filename: `inline-script-${i + 1}.js` }); }
-  catch (e) { problems.push(`Inline script ${i + 1} doesn't compile: ${e.message}`); }
-});
+// ---- 4. inline scripts compile --------------------------------------------
+let scripts = [];
+if (html !== null) {
+  const withoutComments = html.replace(/<!--[\s\S]*?-->/g, "");   // the file-map comment mentions <script> tags
+  scripts = [...withoutComments.matchAll(/<script(?![^>]*type="application\/json")([^>]*)>([\s\S]*?)<\/script>/g)].map((x) => ({ module: /type="module"/.test(x[1]), src: x[2] }));
+  scripts.forEach(({ module, src }, i) => {
+    // module scripts may use top-level await, so compile them as the body of a strict async function
+    const code = module ? `(async () => { "use strict";\n${src}\n})` : src;
+    try { new vm.Script(code, { filename: `inline-script-${i + 1}.js` }); }
+    catch (e) { problems.push(`Inline script ${i + 1} doesn't compile: ${e.message}`); }
+  });
+}
+
+// ---- 5. Google Sheet pieces (only when checking the repo) ----------------
+if (html !== null) {
+  const sheetCfg = resolve(root, "data", "sheet.json");
+  if (existsSync(sheetCfg)) {
+    try {
+      const cfg = JSON.parse(readFileSync(sheetCfg, "utf8"));
+      if (typeof cfg.url !== "string") problems.push('data/sheet.json needs a "url".');
+      else if (cfg.url && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cfg.url))
+        problems.push("data/sheet.json: the url should look like https://script.google.com/macros/s/…/exec");
+      if (/pass|key|secret/i.test(Object.keys(cfg).join(" "))) problems.push("data/sheet.json must not contain the passphrase (it's public).");
+    } catch (e) { problems.push(`data/sheet.json is not valid JSON: ${e.message}`); }
+  }
+  const gs = resolve(root, "google-sheet", "Code.gs");
+  if (existsSync(gs)) {
+    try { new vm.Script(readFileSync(gs, "utf8"), { filename: "Code.gs" }); }
+    catch (e) { problems.push(`google-sheet/Code.gs doesn't compile: ${e.message}`); }
+  }
+}
 
 // ---- report ---------------------------------------------------------------
-const photos = games.filter((g) => g.photo).length;
-console.log(`Checked ${file}`);
-console.log(`  ${games.length} battles, ${games.reduce((s, g) => s + (g.results || []).length, 0)} results, ${photos} photo${photos === 1 ? "" : "s"}, ${scripts.length} scripts, ${(html.length / 1024).toFixed(0)} KB`);
+console.log(`Checked ${file}${html === null ? "" : " and index.html"}`);
+console.log(`  ${games.length} battles, ${games.reduce((s, g) => s + (g.results || []).length, 0)} results, ${scripts.length} scripts, ${html === null ? "data file only" : (html.length / 1024).toFixed(0) + " KB page"}`);
 warnings.forEach((w) => console.log(`  warning: ${w}`));
 if (problems.length) {
   problems.forEach((p) => console.log(`  PROBLEM: ${p}`));

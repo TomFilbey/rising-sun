@@ -1,0 +1,13 @@
+[
+  {"n":1,"players":5,"partial":"winnerOnly","note":"Only the winner's score was recorded","results":[["Andreina",79,"Fox"],["Bryan",null,"Bonsai"],["Ryan Wallace",null,"Koi"],["Stephen",null,"Turtle"],["Chandler",null,"Lotus"]],"kami":[],"cards":["Seven Gods pack"]},
+  {"n":2,"players":5,"partial":"unknownField","note":"Only the winner was recorded","results":[["Andreina",58,"Sun"]],"kami":[],"cards":[]},
+  {"n":3,"results":[["Chandler",80,"Sun"],["Ryan Wallace",77,"Turtle"],["Bryan",62,"Koi"],["Stephen",57,"Bonsai"],["Eric",48,"Lotus"]],"kami":["Susanoo","Ryujin","Fujin","Raijin"],"cards":["Standard","Foreign Gods","Kami (mountain)"]},
+  {"n":4,"results":[["Ryan Wallace",82,"Moon"],["Duffy",71,"Bonsai"],["Chandler",71,"Koi"],["Tyler",62,"Sun"]],"kami":["Ryujin","Tsukuyomi","Raijin","Fujin"],"cards":["Standard","Foreign Gods","Teapot"]},
+  {"n":5,"results":[["Stephen",63,"Koi"],["Chandler",56,"Turtle"],["Treynor",53,"Fox"],["Harout",36,"Dragonfly"],["Adam",27,"Lotus"]],"kami":["Tsukuyomi","Raijin","Fujin","Amaterasu"],"cards":["Standard","Stamped"]},
+  {"n":6,"results":[["Thane",56,"Sun"],["Chandler",55,"Lotus"],["Adam",46,"Fox"],["Eric",40,"Turtle"],["Tom",33,"Moon"]],"kami":["Amaterasu","Raijin","Hachiman","Susanoo"],"cards":["Standard","Foreign Gods","Monster pack"]},
+  {"n":7,"note":"No one contested Tom","results":[["Tom",105,"Turtle"],["Eric",75,null],["Chandler",69,null],["Bryan",48,null]],"kami":["Raijin","Amaterasu","Tsukuyomi","Fujin"],"cards":["Basic","Lucky Monsters","Gate"]},
+  {"n":8,"date":"12/31/24","note":"Stephen let Tom win · Bryan gave up · Thane big chilling 😎","results":[["Tom",72,"Koi"],["Stephen",52,"Sun"],["Chandler",52,"Turtle"],["Bryan",26,"Moon"],["Adam",12,"Lotus"],["Thane",12,"Dragonfly"]],"kami":[],"cards":["Teapot","Monster","Arrow"]},
+  {"n":9,"results":[["Thane",61,"Sun"],["Tom",55,"Moon"],["Eric",45,"Turtle"],["Adam",31,"Dragonfly"],["Stephen",26,"Koi"],["Chandler",8,"Lotus"]],"kami":[],"cards":["Base","Horse","S&M Monsters"]},
+  {"n":10,"date":"5/25/26","results":[["Tyler",86,"Turtle"],["Ryan Wallace",75,"Fox"],["Chandler",56,"Bonsai"],["Jd",54,"Dragonfly"],["Ryan Hicks",36,"Koi"]],"kami":[],"cards":["Base","Teapot"]},
+  {"n":11,"date":"11/22/26","results":[["Tom",75,"Turtle",0],["Chandler",48,"Fox",0],["Sam",46,"Koi",0],["Eric",32,"Bonsai",1],["Krisanne",28,"Dragonfly",0],["Stephen",5,"Lotus",0]],"kami":["Susanoo","Raijin","Fujin","Amaterasu"],"cards":["Base","Monster pack"]}
+]

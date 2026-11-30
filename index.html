@@ -8,13 +8,15 @@
     <header class="hero">         animated banner and stat tiles
     <nav class="tabs">            the three screens: #stats, #record, #ledger
     data-screen="..."             the markup for each screen
-    <script id="battle-data">     THE BATTLE DATA (JSON). "Download updated page" rewrites this block.
+    data/battles.json             THE BATTLE DATA (a separate file, loaded when the page opens)
     main <script>, in order:      load data / working copy, Kami & card info, clan emblems, ratings (TrueSkill) + stats,
-                                  each Stats section, the form, banner + backups, screen router, ledger
+                                  each Stats section, the form, banner + downloads, screen router, ledger
 
-  Saving: new battles and ledger edits are kept in this browser (localStorage) until someone presses
-  "Download updated page", which writes a fresh copy of this file with everything built in.
-  Checking: run  node tools/check.mjs  to validate the battle data and the page's scripts.
+  Saving: new battles and ledger edits are kept in this browser (localStorage) until someone downloads
+  battles.json from the yellow banner and uploads it to data/ on GitHub.
+  Previewing: browsers won't load data/battles.json for a page opened straight from a file, so run
+  node tools/serve.mjs  and open the address it prints.
+  Checking: run  node tools/check.mjs  to validate data/battles.json and the page's scripts.
 -->
 <head>
 <meta charset="UTF-8">
@@ -186,7 +188,6 @@
   /* ---------- record-a-battle form ---------- */
   .recordbtn{display:inline-block;margin-top:22px;color:#f6efe0;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(251,246,234,.35);padding:7px 16px;border-radius:22px;animation:fadeUp .8s ease 2.9s both}
   .recordbtn:hover{background:rgba(251,246,234,.12)}
-  #battleForm{max-width:860px}
   .fh{font-size:18px;margin:20px 0 8px}
   .fld{display:flex;flex-direction:column;gap:4px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);font-weight:600}
   .fgrid{display:flex;gap:16px;flex-wrap:wrap}
@@ -194,7 +195,7 @@
   #battleForm input:focus,#battleForm select:focus,#battleForm textarea:focus{outline:2px solid var(--sun);outline-offset:0;border-color:transparent}
   #battleForm .bad{border-color:#b3261e;background:rgba(179,38,30,.06)}
   .ptable{display:flex;flex-direction:column;gap:6px}
-  .phead,.prow{display:grid;grid-template-columns:28px 1fr 100px 160px 128px 36px;gap:8px;align-items:center}
+  .phead,.prow{display:grid;grid-template-columns:28px 1fr 120px 200px 128px 36px;gap:8px;align-items:center}
   .phead span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);font-weight:600}
   .bstep{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:20px;background:var(--card);overflow:hidden;width:max-content}
   .bstep button{font:inherit;border:0;background:none;cursor:pointer;color:var(--ink-2);padding:7px 10px}
@@ -217,7 +218,7 @@
   button.primary{font:inherit;font-weight:700;font-size:15px;background:var(--sun);color:#fff;border:0;border-radius:22px;padding:10px 22px;cursor:pointer}
   button.ghost{font:inherit;font-size:13.5px;background:transparent;color:var(--ink-2);border:1px solid var(--line);border-radius:20px;padding:6px 14px;cursor:pointer;margin-top:8px}
   button.ghost:hover{border-color:var(--ink-3);color:var(--ink)}
-  .factions{display:flex;gap:10px;align-items:center;margin-top:12px}
+  .factions{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px}
   .factions button.ghost{margin-top:0}
   .fmsg{min-height:0;font-size:14px;margin-top:12px}
   .fmsg.err{color:#b3261e}
@@ -226,20 +227,14 @@
   .savedtag{display:inline-block;font-size:11px;background:#eda100;color:#1d1a16;border-radius:10px;padding:1px 8px;margin-left:6px;font-weight:700}
   .game:target{outline:3px solid var(--sun);outline-offset:3px}
 
-  /* ---------- battle photos ---------- */
-  .game .ph{display:block;width:100%;border:0;padding:0;margin:0 0 8px;background:none;cursor:zoom-in;border-radius:8px;overflow:hidden}
-  .game .ph img{display:block;width:100%;height:150px;object-fit:cover;transition:transform .3s}
-  .game .ph:hover img{transform:scale(1.03)}
+  /* ---------- pop-up dialog (copy box) ---------- */
   .lightbox{position:fixed;inset:0;z-index:50;background:rgba(10,8,6,.88);display:flex;align-items:center;justify-content:center;padding:24px}
   .lightbox[hidden]{display:none}
   .lightbox img{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
   .lightbox .lbx{position:absolute;top:14px;right:16px;font-size:22px;color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:50%;width:42px;height:42px;cursor:pointer}
-  .photoin{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .phprev{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-3)}
   .phprev img{height:56px;border-radius:6px;border:1px solid var(--line)}
   .phprev .x{border:0;background:none;cursor:pointer;color:var(--ink-3);font-size:15px}
-  table.ledger .lph{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:12px}
-  table.ledger .lph img{height:34px;border-radius:4px;border:1px solid var(--line)}
   table.ledger .filelink{cursor:pointer;font-size:12px}
 
   /* ---------- starting order & trust ---------- */
@@ -284,9 +279,11 @@
   .tabs .tab:hover{color:#fff}
   .tabs .tab.on{color:#fff;border-bottom-color:#f3d98b}
   .screen[hidden],header.hero[hidden]{display:none}
-  .pending{position:relative;z-index:2;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;max-width:1150px;margin:14px auto 0;padding:10px 16px;border-radius:12px;background:#fff3cf;border:1px solid #e6c766;color:#3b2f10;font-size:14px}
+  .pending{position:relative;z-index:2;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;width:calc(100% - 36px);max-width:1114px;margin:14px auto 0;padding:10px 14px;border-radius:12px;background:#fff3cf;border:1px solid #e6c766;color:#3b2f10;font-size:14px}
   .pending[hidden]{display:none}
-  .pending .pb{display:flex;gap:8px;align-items:center}
+  .pending > span:first-child{flex:1 1 420px}   /* text takes the room; the buttons stay beside it */
+  .pending .pb{display:flex;gap:8px;align-items:center;flex:0 0 auto;white-space:nowrap}
+  .pending:not([hidden]) + main{padding-top:0}   /* sit close to the panel below */
   .pending .pb button{margin-top:0}
   button.primary.sm{font-size:13.5px;padding:7px 14px}
   button.primary:disabled{opacity:.45;cursor:default}
@@ -300,6 +297,20 @@
   .ltools button{margin-top:0}
   #ledgerFilter{font:inherit;font-size:14px;padding:7px 12px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);min-width:260px}
   .lcount{font-size:13px;color:var(--ink-3)}
+  .ledit{display:inline-flex;gap:8px;align-items:center}
+  .ledit[hidden]{display:none}
+  .lmenu{position:relative}
+  .lmenu summary{list-style:none;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink-2);border:1px solid var(--line);border-radius:20px;padding:7px 16px;background:var(--card);user-select:none}
+  .lmenu summary::-webkit-details-marker{display:none}
+  .lmenu summary:hover,.lmenu[open] summary{border-color:var(--ink-3);color:var(--ink)}
+  .lmenu .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:300px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px}
+  .lmenu .menu > button,.lmenu .menu > label{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;margin:0;padding:8px 10px;border:0;border-radius:8px;background:none;font:inherit;text-align:left;color:var(--ink);cursor:pointer}
+  .lmenu .menu > button:hover,.lmenu .menu > label:hover,.lmenu .menu > button:focus-visible{background:rgba(0,0,0,.05)}
+  [data-theme="night"] .lmenu .menu > button:hover,[data-theme="night"] .lmenu .menu > label:hover{background:rgba(255,255,255,.07)}
+  .lmenu .menu b{font-size:14px;font-weight:600}
+  .lmenu .menu span{font-size:12.5px;color:var(--ink-3)}
+  .lmenu .menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+  .lmenu .menu .warn b{color:#b23a2b}
   .filebtn{display:inline-block;cursor:pointer;border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-size:13.5px;color:var(--ink-2)}
   table.ledger{font-size:13.5px}
   table.ledger th{cursor:default;position:sticky;top:0;background:var(--paper);z-index:1}
@@ -326,16 +337,42 @@
   table.ledger .x.danger:hover{background:rgba(179,38,30,.1)}
 
   /* ---------- send-to-Tom box, copy buttons, toast ---------- */
-  .sendtom{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:12px 14px;border-radius:12px;background:#eef5ff;border:1px solid #b9d3f3;color:#1d2b3d;font-size:14px}
-  .sendtom .ic{font-size:22px}
-  .sendtom > div:nth-child(2){flex:1 1 260px}
-  .sendtom .sb{display:flex;gap:8px;flex-wrap:wrap}
-  .sendtom .sb button{margin-top:0}
-  [data-theme="night"] .sendtom{background:#1d2633;border-color:#34506f;color:#dbe7f5}
   .copyb{display:block;margin-top:8px;border:1px solid var(--line);background:transparent;color:var(--ink-2);font:inherit;font-size:12px;border-radius:14px;padding:3px 10px;cursor:pointer}
   .copyb:hover{border-color:var(--ink-3);color:var(--ink)}
   #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:60;background:#1d1a16;color:#f6efe0;padding:10px 16px;border-radius:22px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
   #toast.show{opacity:1;transform:translate(-50%,0)}
+  /* ---------- no battles yet ---------- */
+  body.nobattles .screen[data-screen="stats"] section{display:none}
+  .welcome{margin:28px auto;max-width:760px;padding:28px 30px;border-radius:14px;background:var(--paper);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.08);text-align:center}
+  .welcome h2{margin:0 0 8px;font-size:28px}
+  .welcome p{color:var(--ink-2);margin:0 auto 16px;max-width:560px}
+  .welcome .wb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .welcome .wb a{text-decoration:none;display:inline-block}
+  .welcome a.primary{font-weight:700;font-size:15px;background:var(--sun);color:#fff;border-radius:22px;padding:10px 22px}
+  .welcome a.ghost{font-size:14px;color:var(--ink-2);border:1px solid var(--line);border-radius:22px;padding:9px 18px}
+  .nodata{color:var(--ink-3);font-style:italic;margin:6px 0}
+  /* ---------- Google Sheet dialog ---------- */
+  #sheetBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px;width:min(580px,100%);display:flex;flex-direction:column;gap:10px}
+  #sheetBox .sstat{margin:0;font-size:14px;color:var(--ink-2)}
+  #sheetBox .sstat .swarn{display:block;margin-top:4px;color:#8a5a00}
+  #sheetBox .sf{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+  #sheetBox .sf input{font:inherit;font-size:14px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+  #sheetBox .srow{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  #sheetBox .srow[hidden]{display:none}
+  #sheetBox .srow.extra{justify-content:flex-start;border-top:1px solid var(--line);padding-top:10px}
+  #sheetBox .srow button{margin-top:0}
+  #sheetBox .smsg{margin:0;font-size:14px;min-height:1em}
+  #sheetBox .smsg.err{color:#b3261e}
+  #sheetBox .smsg.ok{color:#1a7a3a}
+  #sheetBox .shelp{margin:0;font-size:13px;color:var(--ink-3)}
+  .pending.warnbar{background:#fde8e4;border-color:#e3a093;color:#4a1c14}
+  [data-theme="night"] .pending.warnbar{background:#3a2420;border-color:#7a3a30;color:#f5dcd6}
+  #passBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px}
+  /* ---------- clear data dialog ---------- */
+  #clearBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px;width:min(560px,100%);display:flex;flex-direction:column;gap:12px}
+  #clearBox .opt{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  #clearBox .opt p{margin:0;color:var(--ink-2);font-size:14px}
+  #clearBox .danger{font:inherit;font-weight:700;font-size:13.5px;background:#7a2418;border:0;color:#fff;border-radius:22px;padding:7px 14px;cursor:pointer}
   #copyBox .cbx{background:var(--paper);color:var(--ink);border-radius:12px;padding:18px;width:min(560px,100%);display:flex;flex-direction:column;gap:10px}
   #copyBox .cbx p{margin:0;font-size:13.5px;color:var(--ink-2)}
   #copyBox textarea{font:13px/1.45 Consolas,monospace;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--card);color:var(--ink);resize:vertical}
@@ -480,7 +517,7 @@
     .tabs{padding:0 6px;gap:0}
     .tabs .brand{display:none}
     .tabs .tab{flex:1;text-align:center;font-size:13px;padding:12px 6px 10px}
-    .pending{margin:10px 10px 0;font-size:13px}
+    .pending{margin:10px auto 0;font-size:13px}
     .podium{grid-template-columns:1fr;gap:10px}
     .pod.p1{order:-1}
     .pod .hanko{width:36px;height:36px;font-size:20px}
@@ -509,13 +546,14 @@
     .ltools{gap:6px}
     #ledgerFilter{min-width:0;flex:1 1 100%}
     .ltools .grow{display:none}
+    .lmenu{margin-left:auto}
+    .lmenu .menu{width:min(300px,calc(100vw - 40px))}
     #themeToggle,#petalToggle{font-size:12px;padding:5px 10px;right:10px}
     #themeToggle{bottom:50px}
     #petalToggle{bottom:12px}
     .honorwrap,.elowrap{gap:12px}
     .order .step{min-width:60px;padding:8px 4px 6px}
     .order .arrow{display:none}
-    .game .ph img{height:130px}
   }
 
   @media (prefers-reduced-motion:reduce){
@@ -537,7 +575,18 @@
   section.inview h2 .brush{clip-path:inset(0 0 0 0)}
   section{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
   section.inview{opacity:1;transform:none}
+  .loadfail{margin:24px auto;max-width:760px;padding:16px 18px;border:1px solid #c9a96a;border-left:5px solid #b23a2b;border-radius:10px;background:#fff8e6;color:#1d1a16;font-size:15px;line-height:1.5}
+  .loadfail code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:4px}
+  .loadfail .lfpick{margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .loadfail .lferr{color:#b23a2b;font-weight:600}
+  .loadfail .lfsheet{margin-top:16px;padding-top:12px;border-top:1px dashed #c9a96a}
+  .loadfail .lfpick button.ghost{margin-top:0}
+  .loadfail .lfor{color:#6b5d48;font-size:14px}
+  .loadfail #lfUrl{flex:1 1 280px;min-width:0;padding:7px 10px;border:1px solid #c9a96a;border-radius:8px;font:inherit;font-size:14px;background:#fff;color:#1d1a16}
+  .loadfail button.filebtn{cursor:pointer;font:inherit;font-weight:600;padding:7px 14px;border-radius:999px;border:1px solid var(--bar)}
+  .loadfail .filebtn{background:var(--bar);border-color:var(--bar);color:#fff;font-weight:600}
   .lede{color:var(--ink-2);margin:0 0 18px;max-width:820px}
+  #recordSec .lede,#ledgerSec .lede{max-width:none}   /* these screens are full-width forms, so the intro spans them too */
 
   /* ---------- podium ---------- */
   .podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:16px;align-items:end;margin:10px 0 6px}
@@ -830,8 +879,7 @@
 <div class="screen" data-screen="record" hidden>
   <section id="recordSec">
     <h2 class="serif">Record a Battle <small>記録</small></h2>
-    <p class="lede">Enter a new game and every chart, rating and award updates right away. New battles are saved <b>in this browser</b>. To share them, or keep them safe, press <b>Download updated page</b> and replace the old <code>index.html</code> with the downloaded file.</p>
-    <div class="sendtom" role="note"><span class="ic" aria-hidden="true">📨</span><div><b>Recorded a battle or fixed something?</b> Download the backup and text or email it to <b>Tom</b>. He'll add it to the website so everyone sees it.</div><div class="sb"><button type="button" class="primary sm" data-send-backup>⬇ Download backup for Tom</button><button type="button" class="ghost" data-copy-all>📋 Copy all battles as text</button></div></div>
+    <p class="lede">Add each warlord's points and clan, then press <b>Record battle</b>. The ratings, awards and charts update right away, but only on your device. To put the battle on the website for everyone, press <b>⬇ Download battles.json</b> in the yellow banner and text or email the file to <b>Tom</b>.</p>
     <form id="battleForm" novalidate>
       <div class="fgrid">
         <label class="fld">Date<input type="date" name="date" required></label>
@@ -854,16 +902,14 @@
         <label class="fld" style="margin-top:8px">Anything else (comma separated)<input type="text" name="otherCards" placeholder="e.g. Kami Unbound"></label>
       </details>
 
-      <h3 class="serif fh">Battle photo <span style="font:400 13px Segoe UI,system-ui,sans-serif;color:var(--ink-3)">(optional)</span></h3>
-      <div class="photoin"><label class="ghost filebtn">📷 Add a photo of the board<input type="file" name="photo" accept="image/*" hidden></label><span class="phprev" id="photoPrev"></span></div>
 
       <h3 class="serif fh">Notes</h3>
       <textarea name="note" rows="3" placeholder="e.g. Stephen kingmakes Tom · Bryan gave up in Autumn"></textarea>
 
       <div class="fmsg" id="formMsg" role="alert"></div>
       <div class="factions">
+        <button type="reset" class="ghost">Clear form</button>
         <button type="submit" class="primary">勝 Record battle</button>
-        <button type="reset" class="ghost">Clear</button>
       </div>
     </form>
 
@@ -873,15 +919,24 @@
 <div class="screen" data-screen="ledger" hidden>
   <section id="ledgerSec">
     <h2 class="serif">The Ledger <small>帳簿</small></h2>
-    <p class="lede">Every battle as raw data. Click any cell to edit it, then press <b>Save changes</b>. Empty points mean the score wasn't recorded. Changes are kept in this browser until you download the updated page.</p>
-    <div class="sendtom" role="note"><span class="ic" aria-hidden="true">📨</span><div><b>Recorded a battle or fixed something?</b> Download the backup and text or email it to <b>Tom</b>. He'll add it to the website so everyone sees it.</div><div class="sb"><button type="button" class="primary sm" data-send-backup>⬇ Download backup for Tom</button><button type="button" class="ghost" data-copy-all>📋 Copy all battles as text</button></div></div>
+    <p class="lede">Every battle in one editable table. Click a cell to change it, then press <b>Save changes</b>. A <b>?</b> in Points means the score wasn't recorded. To fix a battle for everyone, save here, then download <b>battles.json</b> from the <b>Data</b> menu and send it to <b>Tom</b>.</p>
     <div class="ltools">
-      <input type="search" id="ledgerFilter" placeholder="Filter by player, clan, Kami, note…" aria-label="Filter ledger">
+      <input type="search" id="ledgerFilter" placeholder="🔍 Find a player, clan, Kami or note…" aria-label="Filter ledger">
       <span class="lcount" id="ledgerCount"></span>
       <span class="grow"></span>
-      <button type="button" class="ghost" id="ledgerCsv">⬇ Export CSV</button>
-      <button type="button" class="ghost" id="ledgerDiscard" disabled>Discard edits</button>
-      <button type="button" class="primary" id="ledgerSave" disabled>Save changes</button>
+      <span class="ledit" id="ledgerEdit" hidden><button type="button" class="ghost" id="ledgerDiscard">Discard</button><button type="button" class="primary" id="ledgerSave">Save changes</button></span>
+      <details class="lmenu" id="ledgerMenu">
+        <summary class="ghostbtn">Data ▾</summary>
+        <div class="menu" role="menu">
+          <button type="button" role="menuitem" data-download-json><b>⬇ Download battles.json</b><span>The file to send Tom or upload to GitHub</span></button>
+          <button type="button" role="menuitem" id="ledgerCsv"><b>📊 Export spreadsheet</b><span>A CSV that opens in Excel or Google Sheets</span></button>
+          <button type="button" role="menuitem" data-copy-all><b>📋 Copy all as text</b><span>For pasting into the group chat</span></button>
+          <label role="menuitem"><b>📂 Load battles.json…</b><span>Replace these battles with a file someone sent</span><input type="file" id="ledgerLoad" accept=".json,application/json" hidden></label>
+          <button type="button" role="menuitem" data-open-sheet><b>🔗 Google Sheet…</b><span id="sheetMenuNote">Load and save battles in a Google Sheet</span></button>
+          <hr>
+          <button type="button" role="menuitem" class="warn" id="ledgerClear"><b>🗑 Clear data…</b><span>Reset this browser, or start fresh</span></button>
+        </div>
+      </details>
     </div>
     <div class="fmsg" id="ledgerMsg" role="alert"></div>
     <p class="swipehint">↔ Swipe sideways to see every column. The Ledger is easiest on a computer.</p>
@@ -992,24 +1047,7 @@
 </main>
 <footer class="serif">Hand-scrolled for the table · Fan-made stats page, not affiliated with the publisher of Rising Sun</footer>
 
-<script type="application/json" id="battle-data">
-[
-  {"n":1,"players":5,"partial":"winnerOnly","note":"Only the winner's score was recorded","results":[["Andreina",79,"Fox"],["Bryan",null,"Bonsai"],["Ryan Wallace",null,"Koi"],["Stephen",null,"Turtle"],["Chandler",null,"Lotus"]],"kami":[],"cards":["Seven Gods pack"]},
-  {"n":2,"players":5,"partial":"unknownField","note":"Only the winner was recorded","results":[["Andreina",58,"Sun"]],"kami":[],"cards":[]},
-  {"n":3,"results":[["Chandler",80,"Sun"],["Ryan Wallace",77,"Turtle"],["Bryan",62,"Koi"],["Stephen",57,"Bonsai"],["Eric",48,"Lotus"]],"kami":["Susanoo","Ryujin","Fujin","Raijin"],"cards":["Standard","Foreign Gods","Kami (mountain)"]},
-  {"n":4,"results":[["Ryan Wallace",82,"Moon"],["Duffy",71,"Bonsai"],["Chandler",71,"Koi"],["Tyler",62,"Sun"]],"kami":["Ryujin","Tsukuyomi","Raijin","Fujin"],"cards":["Standard","Foreign Gods","Teapot"]},
-  {"n":5,"results":[["Stephen",63,"Koi"],["Chandler",56,"Turtle"],["Treynor",53,"Fox"],["Harout",36,"Dragonfly"],["Adam",27,"Lotus"]],"kami":["Tsukuyomi","Raijin","Fujin","Amaterasu"],"cards":["Standard","Stamped"]},
-  {"n":6,"results":[["Thane",56,"Sun"],["Chandler",55,"Lotus"],["Adam",46,"Fox"],["Eric",40,"Turtle"],["Tom",33,"Moon"]],"kami":["Amaterasu","Raijin","Hachiman","Susanoo"],"cards":["Standard","Foreign Gods","Monster pack"]},
-  {"n":7,"note":"No one contested Tom","results":[["Tom",105,"Turtle"],["Eric",75,null],["Chandler",69,null],["Bryan",48,null]],"kami":["Raijin","Amaterasu","Tsukuyomi","Fujin"],"cards":["Basic","Lucky Monsters","Gate"]},
-  {"n":8,"date":"12/31/24","note":"Stephen let Tom win · Bryan gave up · Thane big chilling 😎","results":[["Tom",72,"Koi"],["Stephen",52,"Sun"],["Chandler",52,"Turtle"],["Bryan",26,"Moon"],["Adam",12,"Lotus"],["Thane",12,"Dragonfly"]],"kami":[],"cards":["Teapot","Monster","Arrow"]},
-  {"n":9,"results":[["Thane",61,"Sun"],["Tom",55,"Moon"],["Eric",45,"Turtle"],["Adam",31,"Dragonfly"],["Stephen",26,"Koi"],["Chandler",8,"Lotus"]],"kami":[],"cards":["Base","Horse","S&M Monsters"]},
-  {"n":10,"date":"5/25/26","results":[["Tyler",86,"Turtle"],["Ryan Wallace",75,"Fox"],["Chandler",56,"Bonsai"],["Jd",54,"Dragonfly"],["Ryan Hicks",36,"Koi"]],"kami":[],"cards":["Base","Teapot"]},
-  {"n":11,"date":"11/22/26","results":[["Tom",75,"Turtle",0],["Chandler",48,"Fox",0],["Sam",46,"Koi",0],["Eric",32,"Bonsai",1],["Krisanne",28,"Dragonfly",0],["Stephen",5,"Lotus",0]],"kami":["Susanoo","Raijin","Fujin","Amaterasu"],"cards":["Base","Monster pack"]}
-]
-</script>
-<script>
-// snapshot of this page as written (before scripts change it), used by "Download updated page"
-const PAGE_SOURCE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+<script type="module">   // a module so it can wait for data/battles.json before drawing
 /* =========================================================
    NAME ALIASES — map a nickname to the name used everywhere else
    ========================================================= */
@@ -1017,14 +1055,95 @@ const ALIASES = { "Jd":"JD" };
 // turn order is set by clan (Chandler): Koi goes 1st, then Sun, Lotus, Turtle, Dragonfly, Fox, Bonsai, Moon
 const START_ORDER = { Koi:1, Sun:2, Lotus:3, Turtle:4, Dragonfly:5, Fox:6, Bonsai:7, Moon:8 };
 
-// Battle data lives in the <script id="battle-data"> JSON block above, so "Download
-// updated page" can write a new copy of this file with every battle built in.
-// Anything recorded or edited here is kept as a "working copy" in this browser until then.
-const BUILTIN_TEXT = document.getElementById("battle-data").textContent.trim();
-const BUILTIN_GAMES = JSON.parse(BUILTIN_TEXT);
+// Battle data comes from data/battles.json next to this page (the copy on GitHub is the official one).
+// Anything recorded or edited here is kept as a "working copy" in this browser until it's downloaded.
+const DATA_FILE = "data/battles.json";
+const isBattleList = l => Array.isArray(l) && l.every(g=>g && Array.isArray(g.results));   // [] is fine: no battles yet
+let BUILTIN_GAMES = null;
+const escHtml = s => String(s??"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---- optional Google Sheet ----
+// A sheet is connected in this browser (Data menu → Google Sheet), or for everyone through data/sheet.json.
+// The page talks to a small script inside the sheet (google-sheet/Code.gs), never to the sheet itself.
+const SHEET_CONN = "rs-sheet", SHEET_PASS = "rs-sheet-key";
+const SHEET = { url:"", shared:false, active:false, version:"", error:"", warnings:[] };
+// Our group's sheet, used by everyone unless data/sheet.json says otherwise (a copy of this site for
+// another group can point it at their own sheet, or set "url" to "" to use battles.json only).
+const GROUP_SHEET = "https://script.google.com/macros/s/AKfycbzxg_HzfFAX3jZbWb6yI_UdX2MjIp4AgNiBZIIrXcEoJwyc8_S-63l_Wms0fH7JrISu/exec";
+let groupSheet = GROUP_SHEET;
+// only Google's script host (or this computer, for testing) ever receives the passphrase
+const sheetUrlOk = u => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u);
+const sheetPass = () => localStorage.getItem(SHEET_PASS) || "";
+async function sheetCall(url, body, ms=20000){
+  if(!sheetUrlOk(url)) return { ok:false, error:"url", message:"That doesn't look like a Google Apps Script web app link (https://script.google.com/macros/s/…/exec)." };
+  const ctl = new AbortController(), timer = setTimeout(()=>ctl.abort(), ms);
+  try{
+    // plain-text body: Apps Script can't answer the extra "preflight" request a JSON content type would trigger
+    const r = await fetch(url, { method:"POST", body:JSON.stringify(body), signal:ctl.signal });
+    return await r.json();
+  }catch(e){ return { ok:false, error:"network", message: e.name==="AbortError" ? "The sheet took too long to answer." : "Couldn't reach the sheet. Check the link and your connection." }; }
+  finally{ clearTimeout(timer); }
+}
+{
+  let local = null; try{ local = JSON.parse(localStorage.getItem(SHEET_CONN)||"null"); }catch(e){}
+  try{
+    const r = await fetch("data/sheet.json", { cache:"no-cache" });
+    if(r.ok){ const j = await r.json(); if(j && typeof j.url === "string") groupSheet = j.url; }
+  }catch(e){ /* no data/sheet.json, or opened straight from a file: use the built-in link */ }
+  if(local && typeof local.url === "string") SHEET.url = local.url;          // "" means "not using a sheet here"
+  else if(groupSheet){ SHEET.url = groupSheet; SHEET.shared = true; }
+  if(SHEET.url && SHEET.url === groupSheet) SHEET.shared = true;
+}
+if(SHEET.url){
+  const res = await sheetCall(SHEET.url, { action:"read", key:sheetPass() });
+  if(res.ok && isBattleList(res.games)){ BUILTIN_GAMES = res.games; SHEET.active = true; SHEET.version = String(res.version||""); SHEET.warnings = Array.isArray(res.warnings) ? res.warnings : []; }
+  else SHEET.error = res.message || "The sheet didn't answer.";
+}
+if(!BUILTIN_GAMES) try{
+  const r = await fetch(DATA_FILE, { cache:"no-cache" });
+  if(r.ok){ const list = await r.json(); if(isBattleList(list)) BUILTIN_GAMES = list; }
+}catch(e){ /* offline, or the page was opened straight from a file */ }
+// Opened straight from a file, the browser won't read data/battles.json by itself, so the file can be
+// chosen by hand. It's remembered (for file pages only) so refreshing or saving doesn't ask again.
+const PICKED_KEY = "rs-picked-data";
+const fromFile = location.protocol === "file:";
+if(!BUILTIN_GAMES && fromFile){
+  try{ const l=JSON.parse(localStorage.getItem(PICKED_KEY)||"null"); if(isBattleList(l)) BUILTIN_GAMES=l; }catch(e){}
+}
+if(!BUILTIN_GAMES){
+  document.querySelector("main").insertAdjacentHTML("afterbegin", `<div class="loadfail" role="alert"><b>The battles couldn't be loaded.</b> ${fromFile
+    ? "This page was opened straight from a file, so the browser won't read <code>data/battles.json</code> by itself. Choose the file below (it's in the <code>data</code> folder next to <code>index.html</code>), or run <code>node tools/serve.mjs</code>."
+    : "Check your connection and refresh. If it keeps happening, <code>data/battles.json</code> may be missing or broken (run <code>node tools/check.mjs</code>). You can also choose a copy of the file below."}
+    <div class="lfpick"><label class="filebtn">📂 Choose battles.json<input type="file" accept=".json,application/json" hidden></label><span class="lferr"></span></div>
+    <div class="lfsheet"><b>Or load the battles from a Google Sheet.</b>${SHEET.error ? ` <span class="lferr">The sheet didn't load: ${escHtml(SHEET.error)}</span>` : ""}
+      <div class="lfpick">${groupSheet && SHEET.url !== groupSheet ? `<button type="button" class="filebtn" id="lfGroup">🔗 Use our group's sheet</button><span class="lfor">or</span>` : SHEET.error ? `<button type="button" class="filebtn" id="lfRetry">↻ Try the sheet again</button><span class="lfor">or</span>` : ""}
+        <input type="url" id="lfUrl" placeholder="Paste a script link: https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"><button type="button" class="ghost" id="lfConnect">Connect</button><span class="lferr" id="lfSheetErr"></span></div></div></div>`);
+  const box = document.querySelector("main .loadfail");
+  const lfGroup = box.querySelector("#lfGroup"), lfRetry = box.querySelector("#lfRetry");
+  if(lfGroup) lfGroup.onclick = ()=>{ localStorage.removeItem(SHEET_CONN); sessionStorage.setItem("rs-flash","🔗 Connected to the group's Google Sheet."); location.reload(); };
+  if(lfRetry) lfRetry.onclick = ()=>location.reload();
+  box.querySelector("#lfConnect").onclick = async ()=>{
+    const url = box.querySelector("#lfUrl").value.trim(), err = box.querySelector("#lfSheetErr");
+    if(!url){ err.textContent = "Paste the script link first."; return; }
+    err.textContent = "Checking…";
+    const res = await sheetCall(url, { action:"read" });
+    if(!res.ok || !isBattleList(res.games)){ err.textContent = res.message || "The sheet didn't answer."; return; }
+    localStorage.setItem(SHEET_CONN, JSON.stringify({url}));
+    sessionStorage.setItem("rs-flash","🔗 Connected to the Google Sheet."); location.reload();
+  };
+  BUILTIN_GAMES = await new Promise(resolve=>{
+    box.querySelector("input").onchange = async ev=>{
+      const f = ev.target.files[0]; if(!f) return;
+      let list = null;
+      try{ list = JSON.parse(await f.text()); if(list && Array.isArray(list.games)) list = list.games; }catch(e){}
+      if(!isBattleList(list)){ box.querySelector(".lferr").textContent = "That file isn't a battles.json from this page."; ev.target.value = ""; return; }
+      if(fromFile) try{ localStorage.setItem(PICKED_KEY, JSON.stringify(list)); }catch(e){ /* too big to remember: it'll ask again next time */ }
+      box.remove(); resolve(list);
+    };
+  });
+}
 const BUILTIN_IDS = new Set(BUILTIN_GAMES.map(g=>g.id).filter(Boolean));
 const hashText = s => { let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return (h>>>0).toString(36); };
-const BASE = hashText(BUILTIN_TEXT);          // a working copy only applies to the exact page it was made from
 const WORK_KEY = "rs-working-copy";
 // typed text is shown inside the page's HTML, so strip characters that could be read as markup
 const plain = s => typeof s === "string" ? s.replace(/[<>"`]/g, "").trim() : s;
@@ -1038,15 +1157,60 @@ function cleanBattle(g){
   o.results=(g.results||[]).map(([n,s,c,bt])=>{ const row=[plain(n), typeof s==="number"&&isFinite(s)?s:null, plain(c)||null]; if(typeof bt==="number"&&isFinite(bt)) row.push(bt); return row; });   // 4th value: Betray Mandates played (absent = not tracked)
   o.kami=(g.kami||[]).map(plain).filter(Boolean);
   o.cards=(g.cards||[]).map(plain).filter(Boolean);
-  if(typeof g.photo==="string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(g.photo)) o.photo=g.photo;   // optional board photo, stored inline
   return o;
 }
+// a working copy only applies to the exact data it was made from
+// (LEGACY_BASE matches copies saved while the battles were built into the page)
+const BASE = hashText(JSON.stringify(BUILTIN_GAMES.map(cleanBattle)));
+const LEGACY_BASE = "1fydoup";
+// With a sheet, unsaved edits are kept even if the sheet has changed since (STALE), so nothing is lost;
+// saving them then asks before overwriting the newer sheet.
+let STALE = false;
 function loadWorking(){
-  try{ const w=JSON.parse(localStorage.getItem(WORK_KEY)||"null"); if(w && w.base===BASE && Array.isArray(w.games)) return w.games; }catch(e){}
+  try{
+    const w=JSON.parse(localStorage.getItem(WORK_KEY)||"null");
+    if(w && Array.isArray(w.games)){
+      if(w.base===BASE || w.base===LEGACY_BASE) return w.games;
+      if(SHEET.active && w.sheet){ STALE = true; return w.games; }
+    }
+  }catch(e){}
   return null;
 }
-// returns false when the browser has no room left (usually because of photos)
-function saveWorking(games){ try{ localStorage.setItem(WORK_KEY, JSON.stringify({ base:BASE, games:games.map(cleanBattle) })); return true; }catch(e){ return false; } }
+// returns false when the browser has no room left
+function saveWorking(games){ try{ localStorage.setItem(WORK_KEY, JSON.stringify({ base:BASE, sheet:SHEET.active, games:games.map(cleanBattle) })); return true; }catch(e){ return false; } }
+// Save a new list of battles. Always kept in this browser first; with a sheet connected it's then written to
+// the sheet (and the local copy cleared once that works). If the sheet write fails, the edits stay here and
+// the yellow banner offers "Save to sheet" again.
+async function persist(list, { force=false }={}){
+  if(!saveWorking(list)) return { ok:false, message:"This browser is out of storage space. Download battles.json, then try again." };
+  if(!SHEET.active) return { ok:true };
+  const res = await sheetWrite(list, force);
+  if(res.ok){ clearWorking(); sessionStorage.setItem("rs-flash", "✔ Saved to the Google Sheet."); return { ok:true }; }
+  if(res.skipped){ sessionStorage.setItem("rs-flash", "✔ Saved in this browser only. It isn't in the Google Sheet yet."); sessionStorage.setItem("rs-sheet-local", "1"); return { ok:false, kept:true }; }
+  sessionStorage.setItem("rs-sheet-msg", res.message || "Couldn't save to the sheet.");
+  if(res.error==="conflict") sessionStorage.setItem("rs-sheet-conflict", "1");
+  return { ok:false, kept:true, message:res.message };
+}
+async function sheetWrite(list, force){
+  let key = sheetPass();
+  if(!key){ key = await askPassphrase(); if(!key) return { ok:false, skipped:true }; }
+  const res = await sheetCall(SHEET.url, { action:"write", key, games:list.map(cleanBattle), baseVersion:SHEET.version, force:!!force }, 45000);
+  if(res.error==="passphrase") localStorage.removeItem(SHEET_PASS);
+  return res;
+}
+// small password dialog (the sheet's passphrase is remembered on this device once it works)
+function askPassphrase(){
+  return new Promise(resolve=>{
+    const box=document.createElement("div"); box.className="lightbox"; box.id="passBox"; box.setAttribute("role","dialog"); box.setAttribute("aria-label","Sheet passphrase");
+    box.innerHTML=`<form class="cbx"><b class="serif" style="font-size:19px">Save to the Google Sheet?</b><p style="margin:0;color:var(--ink-2);font-size:14px">Enter the group's passphrase to add this to the shared Google Sheet, so everyone sees it. Ask Tom if you don't have it; it's remembered on this device.</p><p style="margin:0;color:var(--ink-2);font-size:14px"><b>No passphrase?</b> That's fine. Save in this browser only: you'll still see it in your stats, and you can add it to the sheet later from the yellow banner.</p><input type="password" autocomplete="current-password" aria-label="Passphrase" placeholder="Passphrase (optional)" style="font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghost" data-x style="margin-top:0">Save in this browser only</button><button type="submit" class="primary sm">Save to sheet</button></div></form>`;
+    document.body.appendChild(box);
+    const inp=box.querySelector("input"), done=v=>{ box.remove(); resolve(v); };
+    box.querySelector("form").onsubmit=e=>{ e.preventDefault(); const v=inp.value.trim(); if(v){ localStorage.setItem(SHEET_PASS, v); done(v); } };
+    box.querySelector("[data-x]").onclick=()=>done("");
+    box.addEventListener("keydown",e=>{ if(e.key==="Escape") done(""); });
+    inp.focus();
+  });
+}
 function clearWorking(){ localStorage.removeItem(WORK_KEY); }
 // carry over battles recorded with the earlier version of the form
 (function(){
@@ -1059,6 +1223,18 @@ const sameData = (a,b) => JSON.stringify(a.map(cleanBattle)) === JSON.stringify(
 const HAS_CHANGES = !!WORKING && !sameData(WORKING, BUILTIN_GAMES);
 const GAMES = (WORKING || BUILTIN_GAMES).map(cleanBattle).map(g=>({ ...g, saved: !!g.id && !BUILTIN_IDS.has(g.id) }));
 GAMES.forEach((g,i)=> g.n = i+1);
+if(SHEET.active){
+  const rl=document.querySelector("#recordSec .lede"), ll=document.querySelector("#ledgerSec .lede");
+  if(rl) rl.innerHTML="Add each warlord's points and clan, then press <b>Record battle</b>. It's saved to the group's <b>Google Sheet</b>, so everyone sees it on their next visit. That needs the group's passphrase (ask Tom). It's optional: without it, the battle is saved in this browser only.";
+  if(ll) ll.innerHTML="Every battle in one editable table. Click a cell to change it, then press <b>Save changes</b>; edits go straight to the group's <b>Google Sheet</b> (with the passphrase; without it they're kept in this browser only). A <b>?</b> in Points means the score wasn't recorded.";
+  const mn=document.getElementById("sheetMenuNote"); if(mn) mn.textContent="Connected · battles load and save here";
+}
+// no battles yet (a new group, or someone pressed Start fresh): one welcome panel instead of empty charts
+if(!GAMES.length){
+  document.body.classList.add("nobattles");
+  document.querySelector('.screen[data-screen="stats"]').insertAdjacentHTML("afterbegin",
+    `<div class="welcome"><h2 class="serif">No battles yet</h2><p>Record your first battle and the ratings, awards, Honor Track and every chart will fill in from there.</p><div class="wb"><a class="primary" href="#record">⚔ Record a Battle</a><a class="ghost filebtn" href="#ledger">📒 Load battles.json</a></div></div>`);
+}
 
 /* =========================================================
    HOVER INFO for Kami & card sets / expansions
@@ -1248,10 +1424,11 @@ const seal = (t, sm=true) => `<span class="seal${sm?" sm":""}" style="background
    ========================================================= */
 const allRows = GAMES.flatMap(g => g.rows.map(r => ({...r, game:g.n, g})));
 const scored = allRows.filter(r => r.score!=null);
-const topScore = scored.reduce((a,b)=> b.score>a.score?b:a);
-const lowScore = scored.filter(r=>!r.g.partial).reduce((a,b)=> b.score<a.score?b:a);   // the most dishonorable showing
+const NOBODY = { score:0, name:"" };   // stands in when there are no battles yet
+const topScore = scored.length ? scored.reduce((a,b)=> b.score>a.score?b:a) : NOBODY;
+const lowScore = scored.filter(r=>!r.g.partial).reduce((a,b)=> !a||b.score<a.score?b:a, null) || NOBODY;   // the most dishonorable showing
 document.getElementById("tiles").innerHTML = [
-  [GAMES.length,"Battles fought"],[players.length,"Warlords"],[topScore.score,"Greatest Glory","high",topScore.name],[lowScore.score,"Deepest Dishonor","low",lowScore.name],[Math.round(mean(GAMES.filter(g=>!g.partial).map(g=>Math.max(...g.rows.map(r=>r.score))))),"Avg winning score"]
+  [GAMES.length,"Battles fought"],[players.length,"Warlords"],[topScore.score,"Greatest Glory","high",topScore.name],[lowScore.score,"Deepest Dishonor","low",lowScore.name],[Math.round(mean(GAMES.filter(g=>!g.partial).map(g=>Math.max(...g.rows.map(r=>r.score)))))||0,"Avg winning score"]
 ].map(([n,l,cls,who])=>`<div class="tile${cls?" "+cls:""}">${cls?`<span class="tk" aria-hidden="true">${cls==="high"?"栄":"恥"}</span>`:""}<div class="n serif" data-n="${n}"${cls==="low"?` data-from="${topScore.score}"`:""}>${cls==="low"?topScore.score:0}</div><div class="l">${l}</div>${who?`<div class="who serif">${who}</div>`:""}</div>`).join("");
 
 const ranked = players.filter(p=>!p.prov);
@@ -1387,7 +1564,7 @@ function setBoardView(n){
   viewN=Math.max(1,Math.min(GAMES.length,n)); boardView=standingsAt(viewN);
   const g=GAMES[viewN-1], latest=viewN===GAMES.length;
   document.getElementById("bSlider").value=viewN;
-  document.getElementById("bLabel").innerHTML = `After <b>Battle ${viewN}</b>${g.date?` (${g.date})`:""}${latest?' <span class="s">· latest</span>':` <span class="s">of ${GAMES.length}</span>`}`;
+  document.getElementById("bLabel").innerHTML = `After <b>Battle ${viewN}</b>${g&&g.date?` (${g.date})`:""}${latest?' <span class="s">· latest</span>':` <span class="s">of ${GAMES.length}</span>`}`;
   document.getElementById("bPrev").disabled = viewN<=1;
   document.getElementById("bNext").disabled = latest;
   document.getElementById("bLatest").hidden = latest;
@@ -1573,6 +1750,7 @@ eloChart();
 
 /* ---------- awards ---------- */
 (function(){
+  if(!scored.some(r=>!r.g.partial)){ document.getElementById("awards").innerHTML=`<p class="nodata">No battles yet.</p>`; return; }
   const reg = players.filter(p=>!p.prov);
   const by = (arr,f,dir=-1)=>[...arr].filter(p=>f(p)!=null).sort((a,b)=>(f(a)-f(b))*dir)[0];
   const lowest = scored.filter(r=>!r.g.partial).reduce((a,b)=>b.score<a.score?b:a);
@@ -1610,6 +1788,7 @@ const HBARS={};
 function redrawBars(){ for(const id in HBARS) hbar(id, ...HBARS[id]); }
 function hbar(elId, items, opts){
   HBARS[elId]=[items,opts];
+  if(!items.length){ document.getElementById(elId).innerHTML=`<p class="nodata">No battles yet.</p>`; return; }
   const {max, fmt=v=>v, color="var(--bar)", range=false, tipFn, step:stepOpt, tickFmt, min=0}=opts;
   const cw=document.getElementById(elId).clientWidth, narrow=cw>0&&cw<700;
   const rowH=30, W=narrow?Math.max(cw,280):1080, m=narrow?{l:92,r:40,t:6,b:24}:{l:130,r:70,t:6,b:24}, H=m.t+m.b+items.length*rowH;
@@ -1814,7 +1993,7 @@ document.getElementById("games").innerHTML = GAMES.map(g=>{
     return `<li><span class="pl">${r.place??"–"}</span>${r.clan?mon(r.clan,22).replace("<svg",'<svg class="mon"'):'<svg class="mon" viewBox="0 0 10 10"></svg>'}<span class="nm">${r.name}${r.place===1?`<span class="hanko" title="Victory">勝</span>`:""}${r.clan?` <span style="color:#8a8279;font-size:12px">· ${r.clan}</span>`:""}</span><span class="sc">${r.score??"?"}</span><span class="de">${ds}</span></li>`;
   }).join("");
   const extra = g.partial==="unknownField" ? `<li><span class="nm" style="color:#8a8279">+ ${g.size-1} unrecorded players</span></li>` : "";
-  return `<div class="game" id="battle-${g.n}"><div class="hd"><b class="serif">Battle ${g.n}${g.saved?`<span class="savedtag" title="Saved in this browser only. Use Download updated page to keep it.">NEW</span>`:""}</b><span>${g.size} players${g.date?" · "+g.date:""}</span></div><ol>${rows}${extra}</ol><div class="ft">${g.photo?`<button type="button" class="ph" data-photo="${g.n}" aria-label="Open battle ${g.n} photo"><img src="${g.photo}" alt="Battle ${g.n} board"></button>`:""}${g.note?`<div class="note">${g.note}</div>`:""}${g.kami.length?`<div><b>Kami:</b> ${g.kami.map(k=>chip(k)).join("")}</div>`:""}${g.cards.length?`<div><b>Cards / Expansions:</b> ${g.cards.map(k=>chip(k)).join("")}</div>`:""}<button type="button" class="copyb" data-copy-battle="${g.n}" title="Copy this battle as text to paste in a chat">📋 Copy as text</button></div></div>`;
+  return `<div class="game" id="battle-${g.n}"><div class="hd"><b class="serif">Battle ${g.n}${g.saved?`<span class="savedtag" title="Saved in this browser only. Download battles.json to keep it.">NEW</span>`:""}</b><span>${g.size} players${g.date?" · "+g.date:""}</span></div><ol>${rows}${extra}</ol><div class="ft">${g.note?`<div class="note">${g.note}</div>`:""}${g.kami.length?`<div><b>Kami:</b> ${g.kami.map(k=>chip(k)).join("")}</div>`:""}${g.cards.length?`<div><b>Cards / Expansions:</b> ${g.cards.map(k=>chip(k)).join("")}</div>`:""}<button type="button" class="copyb" data-copy-battle="${g.n}" title="Copy this battle as text to paste in a chat">📋 Copy as text</button></div></div>`;
 }).join("");
 
 /* hero rays */
@@ -2123,25 +2302,22 @@ renderHonor();
   const checks=(id,list,name)=>document.getElementById(id).innerHTML=list.map(c=>`<label><input type="checkbox" name="${name}" value="${esc(c)}">${esc(c)}</label>`).join("");
   checks("monsterChecks",MONSTERS,"monster"); checks("cardChecks",CARDSETS,"cardset");
 
-  // optional board photo: shrunk in the browser before it's stored
-  let pendingPhoto=null;
-  const photoIn=form.querySelector('[name=photo]'), photoPrev=document.getElementById("photoPrev");
-  photoIn.addEventListener("change",()=>{
-    const f=photoIn.files[0]; if(!f) return;
-    photoPrev.textContent="Shrinking photo…";
-    photoFromFile(f).then(url=>{ pendingPhoto=url; photoPrev.innerHTML=`<img src="${url}" alt="Board photo preview"><span>${Math.round(url.length*0.75/1024)} KB</span><button type="button" class="x" id="photoClear" aria-label="Remove photo">✕</button>`;
-      document.getElementById("photoClear").onclick=()=>{ pendingPhoto=null; photoPrev.innerHTML=""; photoIn.value=""; }; })
-      .catch(()=>{ pendingPhoto=null; photoPrev.textContent="That file couldn't be read as a photo."; });
+  function resetForm(){ rowsEl.innerHTML=""; for(let i=0;i<5;i++) addRow(); const t=new Date(); form.date.value=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; msg.className="fmsg"; msg.innerHTML=""; blankState=formState(); }
+  // what the form holds (ignoring the date, which is filled in for you), to tell if there is anything to lose
+  const formState=()=>JSON.stringify([[...new FormData(form)].filter(([k])=>k!=="date").map(([k,v])=>[k,String(v)]), [...rowsEl.querySelectorAll(".bt")].map(b=>b.dataset.n), rowsEl.children.length]);
+  let blankState="";
+  // Clear form asks first, so a stray tap doesn't wipe a battle that's half entered
+  form.addEventListener("reset",e=>{
+    if(formState()!==blankState && !confirm("Clear the form? Everything you've entered for this battle will be erased.")){ e.preventDefault(); return; }
+    setTimeout(resetForm,0);
   });
-  function resetForm(){ rowsEl.innerHTML=""; for(let i=0;i<5;i++) addRow(); const t=new Date(); form.date.value=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; msg.className="fmsg"; msg.innerHTML=""; pendingPhoto=null; photoPrev.innerHTML=""; photoIn.value=""; }
-  form.addEventListener("reset",()=>setTimeout(resetForm,0));
   resetForm();
 
   // match typed names to existing players ignoring case/spaces, so "tom " becomes "Tom"
   const matchName=n=>{ const t=n.trim().replace(/\s+/g," "); const hit=knownNames.find(k=>k.toLowerCase()===t.toLowerCase()); return hit||t; };
   const matchKami=k=>{ const t=k.trim(); return KAMI.find(x=>x.toLowerCase()===t.toLowerCase())||t; };
 
-  form.addEventListener("submit",ev=>{
+  form.addEventListener("submit",async ev=>{
     ev.preventDefault();
     form.querySelectorAll(".bad").forEach(e=>e.classList.remove("bad"));
     const errs=[], bad=el=>el.classList.add("bad");
@@ -2175,55 +2351,32 @@ renderHonor();
     };
     const note=plain(form.note.value); if(note) battle.note=note;
     battle.results=battle.results.map(([n,s,c,bt])=>[plain(n),s,c,bt]); battle.kami=battle.kami.map(plain); battle.cards=battle.cards.map(plain).filter(Boolean);
-    if(pendingPhoto) battle.photo=pendingPhoto;
-    if(!saveWorking([...GAMES, battle])){ msg.className="fmsg err"; msg.textContent="This browser is out of storage space (photos take the most room). Remove the photo or some older photos, or download the updated page first."; return; }
+    const submitBtn=form.querySelector("button[type=submit]"); submitBtn.disabled=true;
+    if(SHEET.active){ msg.className="fmsg"; msg.textContent="Saving to the Google Sheet…"; }
+    const res=await persist([...GAMES, battle]);
+    if(!res.ok && !res.kept){ submitBtn.disabled=false; msg.className="fmsg err"; msg.textContent=res.message; return; }
     location.hash="battle-"+(GAMES.length+1); location.reload();
   });
 })();
 
 /* =========================================================
-   SHARED: download updated page, backups, "unsaved changes" banner
+   SHARED: download battles.json / CSV, loading a file, "unsaved changes" banner
    ========================================================= */
-// shrink a photo to at most 1400px on its long edge and re-encode as JPEG (aim: under ~400 KB)
-function photoFromFile(file){
-  return new Promise((resolve,reject)=>{
-    if(!file || !/^image\//.test(file.type)) return reject(new Error("not an image"));
-    const img=new Image(), url=URL.createObjectURL(file);
-    img.onload=()=>{
-      URL.revokeObjectURL(url);
-      const MAX=1400, k=Math.min(1, MAX/Math.max(img.naturalWidth,img.naturalHeight));
-      const c=document.createElement("canvas"); c.width=Math.round(img.naturalWidth*k); c.height=Math.round(img.naturalHeight*k);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      let q=0.75, out=c.toDataURL("image/jpeg",q);
-      while(out.length>550000 && q>0.4){ q-=0.1; out=c.toDataURL("image/jpeg",q); }
-      resolve(out);
-    };
-    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error("unreadable")); };
-    img.src=url;
-  });
-}
-// full-size photo viewer
-(function(){
-  const box=document.createElement("div"); box.className="lightbox"; box.hidden=true; box.setAttribute("role","dialog"); box.setAttribute("aria-label","Battle photo");
-  box.innerHTML=`<img alt=""><button type="button" class="lbx" aria-label="Close">✕</button>`; document.body.appendChild(box);
-  const close=()=>{ box.hidden=true; box.querySelector("img").src=""; };
-  document.addEventListener("click",e=>{
-    const t=e.target.closest(".ph[data-photo]");
-    if(t){ const g=GAMES[+t.dataset.photo-1]; if(g&&g.photo){ box.querySelector("img").src=g.photo; box.querySelector("img").alt=`Battle ${g.n} board`; box.hidden=false; box.querySelector(".lbx").focus(); } return; }
-    if(!box.hidden && (e.target===box || e.target.closest(".lbx"))) close();
-  });
-  document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !box.hidden) close(); });
-})();
 function downloadFile(name,text,type){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500); }
-function downloadUpdatedPage(){
+// one battle per line, same layout as data/battles.json, so GitHub shows tidy diffs
+function battlesJson(){
   const all=GAMES.map((g,i)=>({ n:i+1, ...cleanBattle(g) }));
-  const json="[\n"+all.map(g=>"  "+JSON.stringify(g).replace(/</g,"\\u003c")).join(",\n")+"\n]\n";
-  const html=PAGE_SOURCE
-    .replace(/(<html[^>]*?)\s+data-theme="[^"]*"/, "$1")
-    .replace(/(<script type="application\/json" id="battle-data">)[\s\S]*?(<\/script>)/, (_,a,b)=>a+"\n"+json+b);
-  downloadFile("index.html", html, "text/html");
+  return "[\n"+all.map(g=>"  "+JSON.stringify(g).replace(/</g,"\\u003c")).join(",\n")+"\n]\n";
 }
-function saveBackup(){ const d=new Date(), stamp=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; downloadFile(`rising-sun-battles-${stamp}.json`, JSON.stringify(GAMES.map(cleanBattle),null,2), "application/json"); }
+// the official data file: upload it to the repo's data/ folder
+function downloadDataFile(){ downloadFile("battles.json", battlesJson(), "application/json"); }
+// a spreadsheet-friendly copy: one row per warlord per battle (opens in Excel or Google Sheets)
+function downloadCsv(){
+  const cell=v=>{ const s=v==null?"":String(v); return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
+  const rows=[["Battle","Date","Players","Place","Warlord","Clan","Points","Start seat","Betray Mandates","Kami","Cards","Notes","Partial record"]];
+  GAMES.forEach(g=>g.rows.forEach(r=>rows.push([g.n, g.date||"", g.size, r.place??"", r.name, r.clan||"", r.score??"", r.seat??"", r.betray??"", g.kami.join("; "), g.cards.join("; "), g.note||"", g.partial||""])));
+  downloadFile("rising-sun-battles.csv", "\uFEFF"+rows.map(r=>r.map(cell).join(",")).join("\r\n")+"\r\n", "text/csv");   // BOM so Excel reads the text as UTF-8
+}
 // ---- copy battles as plain text (to paste in a group chat) ----
 function battleText(g){
   const L=[`Battle ${g.n}${g.date?" · "+g.date:""} · ${g.size} players`];
@@ -2267,28 +2420,153 @@ function copyText(text,label){
 document.addEventListener("click",e=>{
   const one=e.target.closest("[data-copy-battle]"); if(one){ const g=GAMES[+one.dataset.copyBattle-1]; if(g) copyText(battleText(g),`Battle ${g.n}`); return; }
   if(e.target.closest("[data-copy-all]")){ copyText(allBattlesText(),`all ${GAMES.length} battles`); return; }
-  if(e.target.closest("[data-send-backup]")){ saveBackup(); toast("⬇ Backup downloaded. Send that .json file to Tom."); }
+  if(e.target.closest("[data-download-json]")){ downloadDataFile(); toast("⬇ Downloaded battles.json."); }
 });
+// "Clear data": either reset this browser, or start over with no battles
+function openClearBox(){
+  let box=document.getElementById("clearBox");
+  if(!box){
+    box=document.createElement("div"); box.id="clearBox"; box.className="lightbox"; box.setAttribute("role","dialog"); box.setAttribute("aria-label","Clear data");
+    box.innerHTML=`<div class="cbx"><b class="serif" style="font-size:20px">Clear data</b>
+      <div class="opt"><b>Reset this browser</b><p>Throws away battles and edits saved only in this browser (anything not yet in a downloaded <code>battles.json</code>) and reloads the battles from the website.</p><button type="button" class="primary sm" data-clear="reset">Reset this browser</button></div>
+      <div class="opt"><b>Start fresh</b><p>${SHEET.active ? "Removes every battle from the Google Sheet so a new group can start from zero." : "Removes every battle so a new group can start from zero. Nothing changes on the website until you download <code>battles.json</code> and upload it."}</p><button type="button" class="sm danger" data-clear="fresh">Remove all battles</button></div>
+      <button type="button" class="ghost" data-clear="cancel" style="align-self:flex-end">Cancel</button></div>`;
+    document.body.appendChild(box);
+    box.addEventListener("click",e=>{
+      const b=e.target.closest("[data-clear]");
+      if(e.target===box || (b && b.dataset.clear==="cancel")){ box.hidden=true; return; }
+      if(!b) return;
+      if(b.dataset.clear==="reset"){
+        if(!confirm("Throw away every battle and edit saved only in this browser? This can't be undone.")) return;
+        clearWorking(); localStorage.removeItem(PICKED_KEY); location.reload();
+      }
+      if(b.dataset.clear==="fresh"){
+        if(!confirm(SHEET.active ? `Remove all ${GAMES.length} battles from the Google Sheet? Everyone will see an empty page. Download battles.json first if you want a copy.` : `Remove all ${GAMES.length} battles? You can still press Undo all in the yellow banner until you download battles.json.`)) return;
+        persist([]).then(res=>{ if(!res.ok && !res.kept){ toast(res.message); return; } location.hash="stats"; location.reload(); });
+      }
+    });
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !box.hidden) box.hidden=true; });
+  }
+  box.hidden=false; box.querySelector("[data-clear=reset]").focus();
+}
+// "Google Sheet" settings: connect, test, copy battles in, disconnect
+function openSheetBox(){
+  let box=document.getElementById("sheetBox");
+  if(!box){
+    box=document.createElement("div"); box.id="sheetBox"; box.className="lightbox"; box.setAttribute("role","dialog"); box.setAttribute("aria-label","Google Sheet");
+    box.innerHTML=`<div class="cbx"><b class="serif" style="font-size:20px">🔗 Google Sheet</b>
+      <p class="sstat"></p>
+      <label class="sf">Script link<input type="url" id="shUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></label>
+      <label class="sf">Passphrase<input type="password" id="shPass" autocomplete="current-password" placeholder="Needed to save battles"></label>
+      <div class="srow"><button type="button" class="ghost" id="shTest">Test connection</button><button type="button" class="primary sm" id="shConnect">Connect</button></div>
+      <p class="smsg" role="status"></p>
+      <div class="srow" id="shGroupRow"><button type="button" class="primary sm" id="shGroup">🔗 Use our group's sheet</button></div>
+      <div class="srow extra"><button type="button" class="ghost" id="shPush">⬆ Copy this page's battles into the sheet</button><button type="button" class="ghost" id="shOff">Disconnect</button></div>
+      <p class="shelp">New here? Follow the <a href="https://github.com/TomFilbey/rising-sun#google-sheet" target="_blank" rel="noopener">Google Sheet setup steps</a>. The sheet stays private; this page only talks to the script inside it.</p>
+      <button type="button" class="ghost" data-x style="align-self:flex-end">Close</button></div>`;
+    document.body.appendChild(box);
+    const $=id=>box.querySelector("#"+id), msg=box.querySelector(".smsg");
+    const say=(t,cls="")=>{ msg.className="smsg "+cls; msg.textContent=t; };
+    const vals=()=>({ url:$("shUrl").value.trim(), key:$("shPass").value.trim() });
+    async function test(){
+      const {url,key}=vals(); if(!url){ say("Paste the script link first.","err"); return null; }
+      say("Checking…");
+      const read=await sheetCall(url,{action:"read",key});
+      if(!read.ok){ say(read.message||"The sheet didn't answer.","err"); return null; }
+      let line=`✔ Reached the sheet: ${read.games.length} battle${read.games.length===1?"":"s"}.`;
+      if(key){ const chk=await sheetCall(url,{action:"check",key}); if(!chk.ok){ say(line+" But "+(chk.message||"the passphrase was refused").replace(/^T/,"t"),"err"); return null; } line+=" Passphrase accepted."; }
+      else line+=" Add the passphrase to be able to save.";
+      if(read.warnings && read.warnings.length) line+=` (${read.warnings.length} row${read.warnings.length===1?"":"s"} skipped: ${read.warnings[0]})`;
+      say(line,"ok"); return read;
+    }
+    $("shTest").onclick=test;
+    $("shConnect").onclick=async ()=>{
+      const read=await test(); if(!read) return;
+      const {url,key}=vals();
+      localStorage.setItem(SHEET_CONN, JSON.stringify({url})); if(key) localStorage.setItem(SHEET_PASS,key); else localStorage.removeItem(SHEET_PASS);
+      if(!read.games.length && GAMES.length && confirm(`The sheet is empty. Copy the ${GAMES.length} battles on this page into it?`)){ await push(true); return; }
+      sessionStorage.setItem("rs-flash","🔗 Connected to the Google Sheet."); location.reload();
+    };
+    async function push(skipConfirm){
+      const {url,key}=vals();
+      if(!url || !key){ say("Enter the script link and passphrase first.","err"); return; }
+      if(!skipConfirm && !confirm(`Replace everything in the Google Sheet with the ${GAMES.length} battles on this page?`)) return;
+      say("Copying battles into the sheet…");
+      const res=await sheetCall(url,{action:"write",key,games:GAMES.map(cleanBattle),force:true},60000);
+      if(!res.ok){ say(res.message||"Couldn't write to the sheet.","err"); return; }
+      localStorage.setItem(SHEET_CONN, JSON.stringify({url})); localStorage.setItem(SHEET_PASS,key); clearWorking();
+      sessionStorage.setItem("rs-flash",`✔ Copied ${res.battles} battles into the Google Sheet.`); location.reload();
+    }
+    $("shPush").onclick=()=>push(false);
+    $("shGroup").onclick=()=>{
+      localStorage.removeItem(SHEET_CONN);   // unsaved battles stay and can be saved to the sheet from the banner
+      sessionStorage.setItem("rs-flash","🔗 Connected to the group's Google Sheet."); location.reload();
+    };
+    $("shOff").onclick=()=>{
+      if(!confirm(SHEET.shared ? "Stop using the Google Sheet in this browser? (It stays set up for everyone else.)" : "Disconnect the Google Sheet? Battles will come from battles.json again. The sheet itself isn't changed.")) return;
+      localStorage.setItem(SHEET_CONN, JSON.stringify({url:""})); localStorage.removeItem(SHEET_PASS);
+      sessionStorage.setItem("rs-flash","Disconnected from the Google Sheet."); location.reload();
+    };
+    box.addEventListener("click",e=>{ if(e.target===box || e.target.closest("[data-x]")) box.hidden=true; });
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !box.hidden) box.hidden=true; });
+  }
+  const st=box.querySelector(".sstat");
+  st.innerHTML = SHEET.active ? `✔ <b>Connected.</b> ${BUILTIN_GAMES.length} battles loaded from the sheet${SHEET.shared?" (set up for everyone)":""}. New battles and Ledger edits save straight to it.${SHEET.warnings.length?` <span class="swarn">${SHEET.warnings.length} row${SHEET.warnings.length===1?" was":"s were"} skipped: ${escHtml(SHEET.warnings[0])}</span>`:""}`
+    : SHEET.url ? `⚠ <b>Set up, but it couldn't be loaded:</b> ${escHtml(SHEET.error)}`
+    : `<b>Not connected.</b> Battles come from <code>battles.json</code>. Connect a sheet to load and save battles there instead, with no files to send around.`;
+  box.querySelector("#shUrl").value = SHEET.url || groupSheet || "";
+  box.querySelector("#shGroupRow").hidden = !groupSheet || SHEET.url === groupSheet;
+  box.querySelector("#shPass").value = sheetPass();
+  box.querySelector(".extra").hidden = !SHEET.url;
+  box.querySelector(".smsg").textContent = "";
+  box.hidden=false; box.querySelector("#shUrl").focus();
+}
+document.addEventListener("click",e=>{ if(e.target.closest("[data-open-sheet]")) openSheetBox(); });
 function loadBackup(file, onError){
   file.text().then(t=>{
     let list; try{ list=JSON.parse(t); if(list && Array.isArray(list.games)) list=list.games; }catch(e){ list=null; }
-    if(!Array.isArray(list) || !list.length || !list.every(g=>g && Array.isArray(g.results))){ onError("That file isn't a battle backup from this page."); return; }
-    if(!confirm(`Replace the battles on this page with the ${list.length} battles in the backup?`)) return;
-    saveWorking(list); location.reload();
+    if(!Array.isArray(list) || !list.length || !list.every(g=>g && Array.isArray(g.results))){ onError("That file isn't a battles.json from this page."); return; }
+    if(!confirm(`Replace the battles ${SHEET.active?"in the Google Sheet":"on this page"} with the ${list.length} battles in that file?`)) return;
+    persist(list).then(res=>{ if(!res.ok && !res.kept){ onError(res.message); return; } location.reload(); });
   });
 }
 (function(){
   const bar=document.getElementById("pendingBar");
-  if(!HAS_CHANGES){ bar.hidden=true; return; }
+  const flash=sessionStorage.getItem("rs-flash"); if(flash){ sessionStorage.removeItem("rs-flash"); setTimeout(()=>toast(flash),400); }
+  const sheetMsg=sessionStorage.getItem("rs-sheet-msg"); sessionStorage.removeItem("rs-sheet-msg");
+  const localOnly=sessionStorage.getItem("rs-sheet-local")==="1"; sessionStorage.removeItem("rs-sheet-local");
+  const conflict=STALE || sessionStorage.getItem("rs-sheet-conflict")==="1";
+  // a sheet is set up but couldn't be loaded: say so, and that the backup copy is showing
+  if(SHEET.url && !SHEET.active){
+    const note=document.createElement("div"); note.className="pending warnbar"; note.setAttribute("role","status");
+    note.innerHTML=`<span>⚠ <b>Couldn't load the Google Sheet:</b> ${escHtml(SHEET.error)} Showing the copy from <code>battles.json</code> instead; new battles are kept in this browser.</span><span class="pb"><button type="button" class="ghost" data-open-sheet>Google Sheet settings</button></span>`;
+    bar.before(note);
+  }
+  if(!HAS_CHANGES){ bar.hidden=true; sessionStorage.removeItem("rs-sheet-conflict"); return; }
+  if(SHEET.active){
+    bar.hidden=false;
+    bar.innerHTML=`<span>✎ <b>Saved in this browser only, not in the Google Sheet yet.</b> ${conflict?"Someone else changed the sheet since these edits were made. Saving will replace the sheet with this version; Undo all keeps theirs instead.":(sheetMsg&&!localOnly?escHtml(sheetMsg)+" ":"")+"Press <b>⬆ Save to sheet</b> and enter the passphrase to share it, or download <code>battles.json</code> and send it to <b>Tom</b>."}</span>
+      <span class="pb"><button type="button" class="primary sm" id="pbSheet">⬆ Save to sheet</button><button type="button" class="ghost" id="pbDl">⬇ battles.json</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
+    document.getElementById("pbDl").onclick=()=>downloadDataFile();
+    document.getElementById("pbSheet").onclick=async ()=>{
+      if(conflict && !confirm("Replace the Google Sheet with the battles on this page? Changes others made since will be overwritten.")) return;
+      const b=document.getElementById("pbSheet"); b.disabled=true; b.textContent="Saving…";
+      const res=await persist(GAMES.map(cleanBattle), { force:conflict });
+      if(res.ok){ sessionStorage.removeItem("rs-sheet-conflict"); }
+      location.reload();
+    };
+    document.getElementById("pbUndo").onclick=()=>{ if(confirm("Throw away the changes that aren't in the Google Sheet? This can't be undone.")){ clearWorking(); sessionStorage.removeItem("rs-sheet-conflict"); location.reload(); } };
+    return;
+  }
   const builtinKeys=new Set(BUILTIN_GAMES.map(g=>JSON.stringify(cleanBattle(g))));
   const added=GAMES.filter(g=>g.saved).length;
   const changed=GAMES.filter(g=>!g.saved && !builtinKeys.has(JSON.stringify(cleanBattle(g)))).length;
   const removed=Math.max(0, BUILTIN_GAMES.length - GAMES.filter(g=>!g.saved).length);
   const parts=[added&&`${added} new battle${added>1?"s":""}`, changed&&`${changed} edited`, removed&&`${removed} deleted`].filter(Boolean);
   bar.hidden=false;
-  bar.innerHTML=`<span>✎ <b>Not saved to the file yet:</b> ${parts.join(", ")||"edits"}. Download the updated page and replace the old <code>index.html</code> to keep ${added+changed+removed>1?"them":"it"}.</span>
-    <span class="pb"><button type="button" class="primary sm" id="pbDownload">⬇ Download updated page</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
-  document.getElementById("pbDownload").onclick=()=>{ downloadUpdatedPage(); bar.querySelector("span").innerHTML="✔ Downloaded <b>index.html</b>. Replace the old file with it, then share that copy."; };
+  bar.innerHTML=`<span>✎ <b>Not saved to the file yet:</b> ${parts.join(", ")||"edits"}. Download <code>battles.json</code> and send it to <b>Tom</b> (or upload it to the <code>data</code> folder on GitHub) so everyone sees ${added+changed+removed>1?"them":"it"}.</span>
+    <span class="pb"><button type="button" class="primary sm" id="pbDownload">⬇ Download battles.json</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
+  document.getElementById("pbDownload").onclick=()=>{ downloadDataFile(); bar.querySelector("span").innerHTML="✔ Downloaded <b>battles.json</b>. Text or email it to <b>Tom</b>. Or on GitHub, open the <code>data</code> folder → <b>Add file → Upload files</b>, drop it in and commit; the site updates in about a minute."; };
   document.getElementById("pbUndo").onclick=()=>{ if(confirm("Throw away every new battle and edit that isn't in the file? This can't be undone.")){ clearWorking(); location.reload(); } };
 })();
 
@@ -2321,7 +2599,7 @@ function loadBackup(file, onError){
    ========================================================= */
 (function(){
   const table=document.getElementById("ledgerTable"), msg=document.getElementById("ledgerMsg");
-  const saveBtn=document.getElementById("ledgerSave"), discardBtn=document.getElementById("ledgerDiscard");
+  const saveBtn=document.getElementById("ledgerSave"), discardBtn=document.getElementById("ledgerDiscard"), editBox=document.getElementById("ledgerEdit");
   const filterEl=document.getElementById("ledgerFilter");
   const CLANS=Object.keys(CLAN_COLORS);
   const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -2352,7 +2630,7 @@ function loadBackup(file, onError){
         if(ri===0){
           h+=`<td class="l" rowspan="${n}"><textarea class="c" data-f="kami" rows="2" placeholder="Kami, comma separated" aria-label="Kami">${esc(b.kami.join(", "))}</textarea></td>`;
           h+=`<td class="l" rowspan="${n}"><textarea class="c" data-f="cards" rows="2" placeholder="Card sets, comma separated" aria-label="Cards and monsters">${esc(b.cards.join(", "))}</textarea></td>`;
-          h+=`<td class="l" rowspan="${n}"><textarea class="c note" data-f="note" rows="2" placeholder="Notes" aria-label="Notes">${esc(b.note)}</textarea><div class="lph">${b.photo?`<img src="${b.photo}" alt="Battle ${bi+1} photo">`:""}<label class="x filelink">📷 ${b.photo?"Replace":"Add photo"}<input type="file" accept="image/*" data-photo-in hidden></label>${b.photo?`<button type="button" class="x danger" data-act="rmphoto">Remove</button>`:""}</div></td>`;
+          h+=`<td class="l" rowspan="${n}"><textarea class="c note" data-f="note" rows="2" placeholder="Notes" aria-label="Notes">${esc(b.note)}</textarea></td>`;
         }
         h+=`<td class="act">${b.results.length>1?`<button type="button" class="x" data-act="rmrow" title="Remove this warlord">✕</button>`:""}${ri===0?`<button type="button" class="x" data-act="addrow" title="Add a warlord">＋</button><button type="button" class="x" data-copy-battle="${bi+1}" title="Copy this battle as text">📋</button><button type="button" class="x danger" data-act="rmbattle" title="Delete this battle">🗑</button>`:""}</td>`;
         h+=`</tr>`;
@@ -2360,10 +2638,10 @@ function loadBackup(file, onError){
       h+=`</tbody>`;
     });
     table.innerHTML=h;
-    document.getElementById("ledgerCount").textContent = `${shown} of ${draft.length} battles · ${rowsShown} results`;
+    document.getElementById("ledgerCount").textContent = `${shown} of ${draft.length} battles · ${rowsShown} results${SHEET.active?" · from the Google Sheet":""}`;
   }
 
-  function setDirty(){ dirty=true; saveBtn.disabled=false; discardBtn.disabled=false; msg.className="fmsg"; msg.textContent="Unsaved edits. Press Save changes to apply them."; }
+  function setDirty(){ dirty=true; editBox.hidden=false; msg.className="fmsg"; msg.textContent="Unsaved edits. Press Save changes to apply them."; }
   const toList=s=>s.split(",").map(x=>x.trim()).filter(Boolean);
 
   table.addEventListener("input",ev=>{
@@ -2389,22 +2667,13 @@ function loadBackup(file, onError){
     const bi=+btn.closest("tbody").dataset.b, ri=+btn.closest("tr").dataset.r, b=draft[bi];
     if(btn.dataset.act==="rmrow") b.results.splice(ri,1);
     if(btn.dataset.act==="addrow") b.results.push(["",null,null]);
-    if(btn.dataset.act==="rmphoto") delete b.photo;
     if(btn.dataset.act==="rmbattle"){ if(!confirm(`Delete battle ${bi+1}? (You can still Discard edits before saving.)`)) return; draft.splice(bi,1); }
     setDirty(); render();
   });
-  // photos: add / replace / remove from the ledger
-  table.addEventListener("change",ev=>{
-    const inp=ev.target; if(!inp.matches('input[type=file][data-photo-in]')) return;
-    const bi=+inp.closest("tbody").dataset.b, f=inp.files[0]; if(!f) return;
-    msg.className="fmsg"; msg.textContent="Shrinking photo…";
-    photoFromFile(f).then(url=>{ draft[bi].photo=url; setDirty(); render(); })
-      .catch(()=>{ msg.className="fmsg err"; msg.textContent="That file couldn't be read as a photo."; });
-  });
   filterEl.addEventListener("input",render);
 
-  discardBtn.onclick=()=>{ draft=GAMES.map(cleanBattle); dirty=false; saveBtn.disabled=true; discardBtn.disabled=true; msg.className="fmsg"; msg.textContent=""; render(); };
-  saveBtn.onclick=()=>{
+  discardBtn.onclick=()=>{ draft=GAMES.map(cleanBattle); dirty=false; editBox.hidden=true; msg.className="fmsg"; msg.textContent=""; render(); };
+  saveBtn.onclick=async ()=>{
     const errs=[];
     draft.forEach((b,i)=>{
       const L=`Battle ${i+1}`;
@@ -2427,22 +2696,23 @@ function loadBackup(file, onError){
     if(errs.length){ msg.className="fmsg err"; msg.innerHTML=`<b>Fix these first:</b><ul>${[...new Set(errs)].map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`; return; }
     // keep each battle in finishing order (partial battles keep the recorded winner first)
     draft.forEach(b=>{ if(!b.partial) b.results.sort((a,c)=>c[1]-a[1]); });
-    if(!saveWorking(draft)){ msg.className="fmsg err"; msg.textContent="This browser is out of storage space (photos take the most room). Remove a photo or download the updated page, then try again."; return; }
+    saveBtn.disabled=true;
+    if(SHEET.active){ msg.className="fmsg"; msg.textContent="Saving to the Google Sheet…"; }
+    const res=await persist(draft);
+    if(!res.ok && !res.kept){ saveBtn.disabled=false; msg.className="fmsg err"; msg.textContent=res.message; return; }
     dirty=false; location.hash="ledger"; location.reload();
   };
 
   // CSV: one row per warlord per battle, opens in Excel / Google Sheets
-  document.getElementById("ledgerCsv").onclick=()=>{
-    const q=v=>{ const s=String(v??""); return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
-    const lines=[["battle","date","place","player","points","clan","start_seat","betrayals","kami","cards","note"].join(",")];
-    GAMES.forEach(g=>g.rows.forEach(r=>lines.push([g.n,g.date||"",r.place??"",r.name,r.score??"",r.clan||"",r.seat??"",r.betray??"",g.kami.join("; "),g.cards.join("; "),g.note||""].map(q).join(","))));
-    downloadFile("rising-sun-battles.csv", lines.join("\r\n"), "text/csv");
-  };
-  // backups live with the raw data
-  document.querySelector("#ledgerSec .ltools").insertAdjacentHTML("beforeend",
-    `<button type="button" class="ghost" id="ledgerBackup">Save backup</button><label class="ghost filebtn">Load backup<input type="file" id="ledgerLoad" accept=".json,application/json" hidden></label>`);
-  document.getElementById("ledgerBackup").onclick=saveBackup;
-  document.getElementById("ledgerLoad").onchange=ev=>{ const f=ev.target.files[0]; if(f) loadBackup(f, e=>{ msg.className="fmsg err"; msg.textContent=e; }); };
+  document.getElementById("ledgerCsv").onclick=downloadCsv;
+  // load a battles.json someone sent (or an older backup file)
+  // Data menu: close it after picking something, or when clicking elsewhere
+  const menu=document.getElementById("ledgerMenu");
+  menu.addEventListener("click",e=>{ if(e.target.closest("button")) menu.open=false; });
+  document.addEventListener("click",e=>{ if(menu.open && !menu.contains(e.target)) menu.open=false; });
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape" && menu.open){ menu.open=false; menu.querySelector("summary").focus(); } });
+  document.getElementById("ledgerClear").onclick=openClearBox;
+  document.getElementById("ledgerLoad").onchange=ev=>{ menu.open=false; const f=ev.target.files[0]; if(f) loadBackup(f, e=>{ msg.className="fmsg err"; msg.textContent=e; }); };
   addEventListener("beforeunload",ev=>{ if(dirty){ ev.preventDefault(); ev.returnValue=""; } });
   render();
 })();
