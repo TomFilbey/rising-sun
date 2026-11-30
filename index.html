@@ -541,6 +541,9 @@
   section.inview{opacity:1;transform:none}
   .loadfail{margin:24px auto;max-width:760px;padding:16px 18px;border:1px solid #c9a96a;border-left:5px solid #b23a2b;border-radius:10px;background:#fff8e6;color:#1d1a16;font-size:15px;line-height:1.5}
   .loadfail code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:4px}
+  .loadfail .lfpick{margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .loadfail .lferr{color:#b23a2b;font-weight:600}
+  .loadfail .filebtn{background:var(--bar);border-color:var(--bar);color:#fff;font-weight:600}
   .lede{color:var(--ink-2);margin:0 0 18px;max-width:820px}
 
   /* ---------- podium ---------- */
@@ -1013,12 +1016,29 @@ try{
   const r = await fetch(DATA_FILE, { cache:"no-cache" });
   if(r.ok){ const list = await r.json(); if(isBattleList(list)) BUILTIN_GAMES = list; }
 }catch(e){ /* offline, or the page was opened straight from a file */ }
+// Opened straight from a file, the browser won't read data/battles.json by itself, so the file can be
+// chosen by hand. It's remembered (for file pages only) so refreshing or saving doesn't ask again.
+const PICKED_KEY = "rs-picked-data";
+const fromFile = location.protocol === "file:";
+if(!BUILTIN_GAMES && fromFile){
+  try{ const l=JSON.parse(localStorage.getItem(PICKED_KEY)||"null"); if(isBattleList(l)) BUILTIN_GAMES=l; }catch(e){}
+}
 if(!BUILTIN_GAMES){
-  const fromFile = location.protocol === "file:";
   document.querySelector("main").insertAdjacentHTML("afterbegin", `<div class="loadfail" role="alert"><b>The battles couldn't be loaded.</b> ${fromFile
-    ? "Browsers won't read <code>data/battles.json</code> for a page opened straight from a file. Run <code>node tools/serve.mjs</code> and open the address it prints, or use the live site."
-    : "Check your connection and refresh. If it keeps happening, <code>data/battles.json</code> may be missing or broken (run <code>node tools/check.mjs</code>)."}</div>`);
-  throw new Error("Couldn't load " + DATA_FILE);
+    ? "This page was opened straight from a file, so the browser won't read <code>data/battles.json</code> by itself. Choose the file below (it's in the <code>data</code> folder next to <code>index.html</code>), or run <code>node tools/serve.mjs</code>."
+    : "Check your connection and refresh. If it keeps happening, <code>data/battles.json</code> may be missing or broken (run <code>node tools/check.mjs</code>). You can also choose a copy of the file below."}
+    <div class="lfpick"><label class="filebtn">📂 Choose battles.json<input type="file" accept=".json,application/json" hidden></label><span class="lferr"></span></div></div>`);
+  const box = document.querySelector("main .loadfail");
+  BUILTIN_GAMES = await new Promise(resolve=>{
+    box.querySelector("input").onchange = async ev=>{
+      const f = ev.target.files[0]; if(!f) return;
+      let list = null;
+      try{ list = JSON.parse(await f.text()); if(list && Array.isArray(list.games)) list = list.games; }catch(e){}
+      if(!isBattleList(list)){ box.querySelector(".lferr").textContent = "That file isn't a battles.json from this page."; ev.target.value = ""; return; }
+      if(fromFile) try{ localStorage.setItem(PICKED_KEY, JSON.stringify(list)); }catch(e){ /* too big to remember: it'll ask again next time */ }
+      box.remove(); resolve(list);
+    };
+  });
 }
 const BUILTIN_IDS = new Set(BUILTIN_GAMES.map(g=>g.id).filter(Boolean));
 const hashText = s => { let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return (h>>>0).toString(36); };

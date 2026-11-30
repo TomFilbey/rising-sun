@@ -36,7 +36,9 @@ download `battles.json` and upload it the same way.
 
 ## Previewing on your computer
 
-Browsers won't let a page opened straight from a file load `data/battles.json`, so run a local preview:
+Browsers won't let a page opened straight from a file load `data/battles.json` by itself. Double-click
+`index.html` and press **📂 Choose battles.json** to pick the file from the `data` folder (it's remembered
+after that), or run a local preview:
 
 ```
 node tools/serve.mjs                # then open http://localhost:8080
