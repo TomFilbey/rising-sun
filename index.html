@@ -336,12 +336,6 @@
   table.ledger .x.danger:hover{background:rgba(179,38,30,.1)}
 
   /* ---------- send-to-Tom box, copy buttons, toast ---------- */
-  .sendtom{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:12px 14px;border-radius:12px;background:#eef5ff;border:1px solid #b9d3f3;color:#1d2b3d;font-size:14px}
-  .sendtom .ic{font-size:22px}
-  .sendtom > div:nth-child(2){flex:1 1 260px}
-  .sendtom .sb{display:flex;gap:8px;flex-wrap:wrap}
-  .sendtom .sb button{margin-top:0}
-  [data-theme="night"] .sendtom{background:#1d2633;border-color:#34506f;color:#dbe7f5}
   .copyb{display:block;margin-top:8px;border:1px solid var(--line);background:transparent;color:var(--ink-2);font:inherit;font-size:12px;border-radius:14px;padding:3px 10px;cursor:pointer}
   .copyb:hover{border-color:var(--ink-3);color:var(--ink)}
   #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:60;background:#1d1a16;color:#f6efe0;padding:10px 16px;border-radius:22px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
@@ -861,8 +855,7 @@
 <div class="screen" data-screen="record" hidden>
   <section id="recordSec">
     <h2 class="serif">Record a Battle <small>記録</small></h2>
-    <p class="lede">Enter a new game and every chart, rating and award updates right away. New battles are saved <b>in this browser</b>. To share them, or keep them safe, download <b>battles.json</b> from the yellow banner and upload it to the <code>data</code> folder on GitHub.</p>
-    <div class="sendtom" role="note"><span class="ic" aria-hidden="true">📨</span><div><b>Recorded a battle or fixed something?</b> Download <b>battles.json</b> and text or email it to <b>Tom</b>. He'll add it to the website so everyone sees it.</div><div class="sb"><button type="button" class="primary sm" data-download-json>⬇ Download battles.json</button><button type="button" class="ghost" data-copy-all>📋 Copy all battles as text</button></div></div>
+    <p class="lede">Fill in the battle and press <b>Record battle</b>. Every chart, rating and award updates right away. New battles are kept <b>in this browser</b> until you download <b>battles.json</b> from the yellow banner and send it to <b>Tom</b>.</p>
     <form id="battleForm" novalidate>
       <div class="fgrid">
         <label class="fld">Date<input type="date" name="date" required></label>
@@ -892,7 +885,7 @@
       <div class="fmsg" id="formMsg" role="alert"></div>
       <div class="factions">
         <button type="submit" class="primary">勝 Record battle</button>
-        <button type="reset" class="ghost">Clear</button>
+        <button type="reset" class="ghost">Clear form</button>
       </div>
     </form>
 
@@ -902,14 +895,14 @@
 <div class="screen" data-screen="ledger" hidden>
   <section id="ledgerSec">
     <h2 class="serif">The Ledger <small>帳簿</small></h2>
-    <p class="lede">Every battle in one editable table. Click a cell to change it, then press <b>Save changes</b>. A <b>?</b> in Points means the score wasn't recorded. To fix a battle for everyone, save here, then download <b>battles.json</b> from the <b>File</b> menu and send it to <b>Tom</b>.</p>
+    <p class="lede">Every battle in one editable table. Click a cell to change it, then press <b>Save changes</b>. A <b>?</b> in Points means the score wasn't recorded. To fix a battle for everyone, save here, then download <b>battles.json</b> from the <b>Data</b> menu and send it to <b>Tom</b>.</p>
     <div class="ltools">
       <input type="search" id="ledgerFilter" placeholder="🔍 Find a player, clan, Kami or note…" aria-label="Filter ledger">
       <span class="lcount" id="ledgerCount"></span>
       <span class="grow"></span>
       <span class="ledit" id="ledgerEdit" hidden><button type="button" class="ghost" id="ledgerDiscard">Discard</button><button type="button" class="primary" id="ledgerSave">Save changes</button></span>
       <details class="lmenu" id="ledgerMenu">
-        <summary class="ghostbtn">File ▾</summary>
+        <summary class="ghostbtn">Data ▾</summary>
         <div class="menu" role="menu">
           <button type="button" role="menuitem" data-download-json><b>⬇ Download battles.json</b><span>The file to send Tom or upload to GitHub</span></button>
           <button type="button" role="menuitem" id="ledgerCsv"><b>📊 Export spreadsheet</b><span>A CSV that opens in Excel or Google Sheets</span></button>
@@ -2337,9 +2330,9 @@ function loadBackup(file, onError){
   const removed=Math.max(0, BUILTIN_GAMES.length - GAMES.filter(g=>!g.saved).length);
   const parts=[added&&`${added} new battle${added>1?"s":""}`, changed&&`${changed} edited`, removed&&`${removed} deleted`].filter(Boolean);
   bar.hidden=false;
-  bar.innerHTML=`<span>✎ <b>Not saved to the file yet:</b> ${parts.join(", ")||"edits"}. Download <code>battles.json</code> and upload it to the <code>data</code> folder on GitHub to keep ${added+changed+removed>1?"them":"it"}.</span>
+  bar.innerHTML=`<span>✎ <b>Not saved to the file yet:</b> ${parts.join(", ")||"edits"}. Download <code>battles.json</code> and send it to <b>Tom</b> (or upload it to the <code>data</code> folder on GitHub) so everyone sees ${added+changed+removed>1?"them":"it"}.</span>
     <span class="pb"><button type="button" class="primary sm" id="pbDownload">⬇ Download battles.json</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
-  document.getElementById("pbDownload").onclick=()=>{ downloadDataFile(); bar.querySelector("span").innerHTML="✔ Downloaded <b>battles.json</b>. On GitHub, open the <code>data</code> folder → <b>Add file → Upload files</b>, drop it in and commit. The site updates in about a minute."; };
+  document.getElementById("pbDownload").onclick=()=>{ downloadDataFile(); bar.querySelector("span").innerHTML="✔ Downloaded <b>battles.json</b>. Text or email it to <b>Tom</b>. Or on GitHub, open the <code>data</code> folder → <b>Add file → Upload files</b>, drop it in and commit; the site updates in about a minute."; };
   document.getElementById("pbUndo").onclick=()=>{ if(confirm("Throw away every new battle and edit that isn't in the file? This can't be undone.")){ clearWorking(); location.reload(); } };
 })();
 
@@ -2476,7 +2469,7 @@ function loadBackup(file, onError){
   // CSV: one row per warlord per battle, opens in Excel / Google Sheets
   document.getElementById("ledgerCsv").onclick=downloadCsv;
   // load a battles.json someone sent (or an older backup file)
-  // File menu: close it after picking something, or when clicking elsewhere
+  // Data menu: close it after picking something, or when clicking elsewhere
   const menu=document.getElementById("ledgerMenu");
   menu.addEventListener("click",e=>{ if(e.target.closest("button")) menu.open=false; });
   document.addEventListener("click",e=>{ if(menu.open && !menu.contains(e.target)) menu.open=false; });

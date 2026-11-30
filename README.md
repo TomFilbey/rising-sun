@@ -23,12 +23,12 @@ file when it opens.
 
 ### When a friend sends Tom their battles
 
-Friends can press **⬇ Download battles.json** (on Record a Battle, or in the Ledger's **File** menu) and send the file to
-Tom. It holds every battle, so it can be uploaded to the `data` folder as above. To look it over first,
-open the live page → **📒 Ledger** → **File** → **Load battles.json…**, pick the file and confirm.
+Friends can press **⬇ Download battles.json** (in the yellow banner, or the Ledger's **Data** menu) and send
+the file to Tom. It holds every battle, so it can be uploaded to the `data` folder as above. To look it over first,
+open the live page → **📒 Ledger** → **Data** → **Load battles.json…**, pick the file and confirm.
 
-Each battle card (and each Ledger row) also has **📋 Copy as text**, and **📋 Copy all battles as
-text** copies the whole history, handy for pasting into the group chat. The Ledger's **File** → **📊 Export spreadsheet**
+Each battle card (and each Ledger row) also has **📋 Copy as text**, and the Ledger's **Data** → **📋 Copy all
+as text** copies the whole history, handy for pasting into the group chat. The Ledger's **Data** → **📊 Export spreadsheet**
 downloads every battle as a table (one row per warlord per battle) that opens in Excel or Google Sheets.
 
 Mistakes can be fixed on the **📒 Ledger** screen, which shows every battle as an editable table. Then
@@ -36,7 +36,7 @@ download `battles.json` and upload it the same way.
 
 ### Clearing data
 
-The Ledger's **File** → **🗑 Clear data…** offers two choices:
+The Ledger's **Data** → **🗑 Clear data…** offers two choices:
 
 - **Reset this browser** throws away battles and edits that were only saved in this browser, and
   reloads the battles from the website.
