@@ -1446,6 +1446,15 @@ function chip(k){
    CLAN MONS (original simple emblems)
    ========================================================= */
 const CLAN_COLORS = { Fox:"#d9641e", Sun:"#c8102e", Lotus:"#c25a9a", Koi:"#e0752d", Turtle:"#2f8f5b", Bonsai:"#4f7a2a", Moon:"#3f5fae", Dragonfly:"#2a8fb0" };
+// Each clan can only be played once per battle: hide clans another warlord already picked from the other dropdowns.
+// (hidden for most browsers, disabled as well because iPhone dropdowns ignore hidden options)
+function lockClans(selects){
+  selects=[...selects];
+  selects.forEach(sel=>{
+    const taken=new Set(selects.filter(o=>o!==sel && o.value).map(o=>o.value));
+    [...sel.options].forEach(opt=>{ if(!opt.value) return; const t=taken.has(opt.value); opt.hidden=t; opt.disabled=t; });
+  });
+}
 function mon(clan, size=56){
   const c = CLAN_COLORS[clan] || "#8a8279";
   const inner = {
@@ -2449,16 +2458,17 @@ renderHonor();
       <select name="pclan" aria-label="Clan"><option value="">Clan…</option>${CLANS.map(c=>`<option ${v.clan===c?"selected":""}>${c}</option>`).join("")}</select>
       <span class="bstep"><button type="button" class="bm" aria-label="One fewer betrayal" title="Undo one">−</button><button type="button" class="bt" data-n="0" title="Tap each time they play the Betray Mandate" aria-label="Betrayals: 0">🗡 0</button></span>
       <button type="button" class="rm" title="Remove this warlord" aria-label="Remove">✕</button>`;
-    r.querySelector(".rm").onclick=()=>{ if(rowsEl.children.length>3){ r.remove(); renumber(); } };
+    r.querySelector(".rm").onclick=()=>{ if(rowsEl.children.length>3){ r.remove(); renumber(); relock(); } };
     // betrayal tap counter: tap 🗡 to add one, − to take one back
     const bt=r.querySelector(".bt"), setB=n=>{ n=Math.max(0,Math.min(20,n)); bt.dataset.n=n; bt.textContent=`🗡 ${n}`; bt.classList.toggle("on",n>0); bt.setAttribute("aria-label",`Betrayals: ${n}`); };
     bt.onclick=()=>{ setB(+bt.dataset.n+1); bt.classList.remove("pop"); void bt.offsetWidth; bt.classList.add("pop"); };
     r.querySelector(".bm").onclick=()=>setB(+bt.dataset.n-1);
     r.querySelector('[name=pscore]').addEventListener("input",renumber);
     const clanSel=r.querySelector('[name=pclan]'), tint=()=>r.style.setProperty("--cc", CLAN_COLORS[clanSel.value]||"var(--line)");
-    clanSel.addEventListener("change",tint); tint();
-    rowsEl.appendChild(r); renumber();
+    clanSel.addEventListener("change",()=>{ tint(); relock(); }); tint();
+    rowsEl.appendChild(r); renumber(); relock();
   }
+  const relock=()=>lockClans(rowsEl.querySelectorAll("[name=pclan]"));
   // show the current leader as the scores go in
   function renumber(){
     const rows=[...rowsEl.children], sc=rows.map(r=>parseFloat(r.querySelector('[name=pscore]').value));
@@ -2469,6 +2479,12 @@ renderHonor();
   document.getElementById("addRow").onclick=()=>{ if(rowsEl.children.length<6) addRow(); };
 
   document.getElementById("kamiInputs").innerHTML=[1,2,3,4].map(i=>`<input type="text" name="kami" list="kamiList" placeholder="Kami ${i}" autocomplete="off" aria-label="Kami ${i}">`).join("");
+  {
+    const box=document.getElementById("kamiInputs"), list=document.getElementById("kamiList");
+    const refresh=me=>{ const used=new Set([...box.querySelectorAll("[name=kami]")].filter(i=>i!==me).map(i=>i.value.trim().toLowerCase()).filter(Boolean));
+      list.innerHTML=KAMI.filter(k=>!used.has(k.toLowerCase())).map(k=>`<option value="${k}">`).join(""); };
+    box.addEventListener("focusin",e=>{ if(e.target.name==="kami") refresh(e.target); });
+  }
   const checks=(id,list,name)=>document.getElementById(id).innerHTML=list.map(c=>`<label><input type="checkbox" name="${name}" value="${esc(c)}">${esc(c)}</label>`).join("");
   checks("monsterChecks",MONSTERS,"monster"); checks("cardChecks",CARDSETS,"cardset");
 
@@ -2838,6 +2854,7 @@ function loadBackup(file, onError){
       h+=`</tbody>`;
     });
     table.innerHTML=h;
+    table.querySelectorAll("tbody").forEach(tb=>lockClans(tb.querySelectorAll('[data-f=clan]')));
     document.getElementById("ledgerCount").textContent = `${shown} of ${draft.length} battles · ${rowsShown} results${SHEET.active?" · from the Google Sheet":SHEET.offline?" · from the Google Sheet (saved copy, offline)":""}`;
   }
 
@@ -2855,7 +2872,7 @@ function loadBackup(file, onError){
       if(!b.results.length) b.results.push(["",null,null]);
       const r=b.results[+tr.dataset.r];
       if(f==="name") r[0]=el.value;
-      if(f==="clan") r[2]=el.value||null;
+      if(f==="clan"){ r[2]=el.value||null; lockClans(tb.querySelectorAll('[data-f=clan]')); }
       if(f==="score") r[1]=el.value.trim()===""?null:Number(el.value);
       if(f==="betray"){ if(el.value.trim()==="") r.length=Math.min(r.length,3); else r[3]=Number(el.value); }
     }
