@@ -2483,12 +2483,14 @@ renderHonor();
     // each box has its own suggestion list, leaving out the Kami typed in the other boxes. A list is only
     // rebuilt while someone types in a different box: changing the list of the box being opened would close it.
     const box=document.getElementById("kamiInputs"), inputs=[...box.querySelectorAll("[name=kami]")];
-    const refresh=()=>inputs.forEach(me=>{
+    const refresh=typing=>inputs.forEach(me=>{
+      if(me===typing || !me.list) return;              // never touch the list that's open
       const used=new Set(inputs.filter(i=>i!==me).map(i=>i.value.trim().toLowerCase()).filter(Boolean));
-      const html=KAMI.filter(k=>!used.has(k.toLowerCase())).map(k=>`<option value="${k}">`).join("");
-      const list=me.list; if(list && list.innerHTML!==html) list.innerHTML=html;
+      const keep=KAMI.filter(k=>!used.has(k.toLowerCase())), key=keep.join("|");
+      if(me.list.dataset.k===key) return;                // unchanged: leave it alone
+      me.list.dataset.k=key; me.list.innerHTML=keep.map(k=>`<option value="${k}">`).join("");
     });
-    box.addEventListener("input",refresh);
+    box.addEventListener("input",e=>refresh(e.target));
     form.addEventListener("reset",()=>setTimeout(refresh,0));
     refresh();
   }
