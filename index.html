@@ -569,16 +569,23 @@
     th,td{padding:7px 6px}
     /* record form: each warlord becomes a small card */
     .phead{display:none}
-    .prow{grid-template-columns:30px 1fr 1fr;grid-template-areas:"pn name name" ". score clan" ". bt rm";row-gap:6px;padding:8px 0;border-bottom:1px dashed var(--line)}
-    .prow .pn{grid-area:pn}
-    .prow [name=pname]{grid-area:name}
-    .prow [name=pscore]{grid-area:score}
-    .prow [name=pclan]{grid-area:clan}
-    .prow .bstep{grid-area:bt}
-    .prow .rm{grid-area:rm;justify-self:end}
+    .ptable{gap:10px}
+    .prow{grid-template-columns:30px 74px 1fr auto;grid-template-areas:"pn name name rm" "pn score clan bt";gap:8px 8px;padding:10px 10px 10px 8px;
+      background:var(--paper-2);border:1px solid var(--line);border-left:5px solid var(--cc,var(--line));border-radius:12px;transition:border-color .2s}
+    .prow .pn{grid-area:pn;align-self:center;font-size:17px}
+    .prow .pn.lead{padding:6px 0}
+    .prow [name=pname]{grid-area:name;font-weight:600}
+    .prow [name=pscore]{grid-area:score;text-align:center}
+    .prow [name=pclan]{grid-area:clan;min-width:0}
+    .prow .bstep{grid-area:bt;justify-self:end}
+    .prow .bstep .bt{min-width:52px}
+    .prow .rm{grid-area:rm;justify-self:end;width:44px;height:44px}
+    #addRow{width:100%;min-height:46px;margin-top:10px;border-style:dashed}
     .kgrid{grid-template-columns:1fr 1fr}
     #battleForm input,#battleForm select,#battleForm textarea{font-size:16px}   /* 16px stops iPhone zooming in on tap */
-    .factions{position:sticky;bottom:0;background:var(--paper);padding:10px 0;margin:12px -14px 0;padding-left:14px;border-top:1px solid var(--line);z-index:3}
+    .factions{position:sticky;bottom:0;background:var(--paper);padding:10px 14px calc(10px + env(safe-area-inset-bottom));margin:14px -14px -16px;border-top:1px solid var(--line);z-index:3;box-shadow:0 -6px 16px rgba(0,0,0,.06)}
+    .factions button{min-height:48px}
+    .factions button.primary{flex:1;font-size:16px}
     .ltools{gap:6px}
     #ledgerFilter{min-width:0;flex:1 1 100%}
     .ltools .grow{display:none}
@@ -590,6 +597,24 @@
     .honorwrap,.elowrap{gap:12px}
     .order .step{min-width:60px;padding:8px 4px 6px}
     .order .arrow{display:none}
+  }
+
+  /* ---------- touch screens: phones in portrait or landscape, tablets ---------- */
+  @media (pointer:coarse){
+    #battleForm input:not([type=checkbox]),#battleForm select{min-height:44px;font-size:16px}
+    .bstep button{padding:10px 12px}
+    .checks label{padding:9px 14px}
+    .prow .rm{min-width:44px;min-height:44px}
+  }
+  /* the Night / Petals buttons float over the page; keep them off the forms on small or touch screens */
+  @media (max-width:700px), (pointer:coarse){
+    body[data-screen=record] #themeToggle, body[data-screen=record] #petalToggle,
+    body[data-screen=ledger] #themeToggle, body[data-screen=ledger] #petalToggle{display:none}
+  }
+  /* phone in landscape: short screen, so the action bar sticks to the bottom too */
+  @media (pointer:coarse) and (max-height:520px){
+    .factions{position:sticky;bottom:0;background:var(--paper);padding:8px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:3;margin-bottom:-10px}
+    .tabs .tab{padding-top:9px;padding-bottom:8px}
   }
 
   @media (prefers-reduced-motion:reduce){
@@ -2419,8 +2444,8 @@ renderHonor();
   function addRow(v={}){
     const r=document.createElement("div"); r.className="prow";
     r.innerHTML=`<span class="pn"></span>
-      <input type="text" name="pname" list="nameList" placeholder="Name" autocomplete="off" value="${esc(v.name||"")}" aria-label="Name">
-      <input type="number" name="pscore" placeholder="Points" min="0" max="300" step="1" inputmode="numeric" value="${v.score??""}" aria-label="Points">
+      <input type="text" name="pname" list="nameList" placeholder="Name" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(v.name||"")}" aria-label="Name">
+      <input type="number" name="pscore" placeholder="Points" min="0" max="300" step="1" inputmode="numeric" enterkeyhint="next" value="${v.score??""}" aria-label="Points">
       <select name="pclan" aria-label="Clan"><option value="">Clan…</option>${CLANS.map(c=>`<option ${v.clan===c?"selected":""}>${c}</option>`).join("")}</select>
       <span class="bstep"><button type="button" class="bm" aria-label="One fewer betrayal" title="Undo one">−</button><button type="button" class="bt" data-n="0" title="Tap each time they play the Betray Mandate" aria-label="Betrayals: 0">🗡 0</button></span>
       <button type="button" class="rm" title="Remove this warlord" aria-label="Remove">✕</button>`;
@@ -2430,6 +2455,8 @@ renderHonor();
     bt.onclick=()=>{ setB(+bt.dataset.n+1); bt.classList.remove("pop"); void bt.offsetWidth; bt.classList.add("pop"); };
     r.querySelector(".bm").onclick=()=>setB(+bt.dataset.n-1);
     r.querySelector('[name=pscore]').addEventListener("input",renumber);
+    const clanSel=r.querySelector('[name=pclan]'), tint=()=>r.style.setProperty("--cc", CLAN_COLORS[clanSel.value]||"var(--line)");
+    clanSel.addEventListener("change",tint); tint();
     rowsEl.appendChild(r); renumber();
   }
   // show the current leader as the scores go in
@@ -2740,6 +2767,7 @@ function loadBackup(file, onError){
     const h=location.hash.slice(1), scr=SCREENS.includes(h)?h:"stats";
     document.querySelectorAll(".screen").forEach(s=>s.hidden = s.dataset.screen!==scr);
     hero.hidden = scr!=="stats";
+    document.body.dataset.screen = scr;
     document.querySelectorAll(".tabs .tab").forEach(t=>t.classList.toggle("on", t.dataset.tab===scr));
     document.title = {stats:"Rising Sun — The Scroll of Honor", record:"Record a Battle — Rising Sun", ledger:"The Ledger — Rising Sun", rules:"Quick Rules — Rising Sun", faq:"FAQ — Rising Sun"}[scr];
     if(scr==="stats") redrawBars();   // charts drawn while hidden had no width to measure
