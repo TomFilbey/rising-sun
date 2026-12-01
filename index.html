@@ -2438,8 +2438,8 @@ renderHonor();
    ========================================================= */
 (function(){
   const form=document.getElementById("battleForm"), rowsEl=document.getElementById("pRows"), msg=document.getElementById("formMsg");
-  const CLANS=Object.keys(CLAN_COLORS);
-  const KAMI=Object.keys(KAMI_INFO);
+  const CLANS=Object.keys(CLAN_COLORS).sort();   // alphabetical in the dropdowns
+  const KAMI=Object.keys(KAMI_INFO).sort();
   const MONSTERS=["Monster pack","Lucky Monsters","S&M Monsters"];
   const CARDSETS=["Standard","Foreign Gods","Seven Gods pack","Kami (mountain)","Teapot","Gate","Arrow","Horse","Stamped"];
   const knownNames=[...new Set(Object.keys(P))].sort();
@@ -2817,7 +2817,7 @@ function loadBackup(file, onError){
   const table=document.getElementById("ledgerTable"), msg=document.getElementById("ledgerMsg");
   const saveBtn=document.getElementById("ledgerSave"), discardBtn=document.getElementById("ledgerDiscard"), editBox=document.getElementById("ledgerEdit");
   const filterEl=document.getElementById("ledgerFilter");
-  const CLANS=Object.keys(CLAN_COLORS);
+  const CLANS=Object.keys(CLAN_COLORS).sort();   // alphabetical in the dropdowns
   const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   let draft=GAMES.map(cleanBattle), dirty=false;
 
