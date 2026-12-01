@@ -22,6 +22,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#f3e9d2">
+<meta name="apple-mobile-web-app-title" content="Rising Sun">
 <title>Rising Sun — The Scroll of Honor</title>
 <script>
   // pick the theme before first paint: saved choice, else day
@@ -564,16 +569,23 @@
     th,td{padding:7px 6px}
     /* record form: each warlord becomes a small card */
     .phead{display:none}
-    .prow{grid-template-columns:30px 1fr 1fr;grid-template-areas:"pn name name" ". score clan" ". bt rm";row-gap:6px;padding:8px 0;border-bottom:1px dashed var(--line)}
-    .prow .pn{grid-area:pn}
-    .prow [name=pname]{grid-area:name}
-    .prow [name=pscore]{grid-area:score}
-    .prow [name=pclan]{grid-area:clan}
-    .prow .bstep{grid-area:bt}
-    .prow .rm{grid-area:rm;justify-self:end}
+    .ptable{gap:10px}
+    .prow{grid-template-columns:30px 74px 1fr auto;grid-template-areas:"pn name name rm" "pn score clan bt";gap:8px 8px;padding:10px 10px 10px 8px;
+      background:var(--paper-2);border:1px solid var(--line);border-left:5px solid var(--cc,var(--line));border-radius:12px;transition:border-color .2s}
+    .prow .pn{grid-area:pn;align-self:center;font-size:17px}
+    .prow .pn.lead{padding:6px 0}
+    .prow [name=pname]{grid-area:name;font-weight:600}
+    .prow [name=pscore]{grid-area:score;text-align:center}
+    .prow [name=pclan]{grid-area:clan;min-width:0}
+    .prow .bstep{grid-area:bt;justify-self:end}
+    .prow .bstep .bt{min-width:52px}
+    .prow .rm{grid-area:rm;justify-self:end;width:44px;height:44px}
+    #addRow{width:100%;min-height:46px;margin-top:10px;border-style:dashed}
     .kgrid{grid-template-columns:1fr 1fr}
     #battleForm input,#battleForm select,#battleForm textarea{font-size:16px}   /* 16px stops iPhone zooming in on tap */
-    .factions{position:sticky;bottom:0;background:var(--paper);padding:10px 0;margin:12px -14px 0;padding-left:14px;border-top:1px solid var(--line);z-index:3}
+    .factions{position:sticky;bottom:0;background:var(--paper);padding:10px 14px calc(10px + env(safe-area-inset-bottom));margin:14px -14px -16px;border-top:1px solid var(--line);z-index:3;box-shadow:0 -6px 16px rgba(0,0,0,.06)}
+    .factions button{min-height:48px}
+    .factions button.primary{flex:1;font-size:16px}
     .ltools{gap:6px}
     #ledgerFilter{min-width:0;flex:1 1 100%}
     .ltools .grow{display:none}
@@ -585,6 +597,24 @@
     .honorwrap,.elowrap{gap:12px}
     .order .step{min-width:60px;padding:8px 4px 6px}
     .order .arrow{display:none}
+  }
+
+  /* ---------- touch screens: phones in portrait or landscape, tablets ---------- */
+  @media (pointer:coarse){
+    #battleForm input:not([type=checkbox]),#battleForm select{min-height:44px;font-size:16px}
+    .bstep button{padding:10px 12px}
+    .checks label{padding:9px 14px}
+    .prow .rm{min-width:44px;min-height:44px}
+  }
+  /* the Night / Petals buttons float over the page; keep them off the forms on small or touch screens */
+  @media (max-width:700px), (pointer:coarse){
+    body[data-screen=record] #themeToggle, body[data-screen=record] #petalToggle,
+    body[data-screen=ledger] #themeToggle, body[data-screen=ledger] #petalToggle{display:none}
+  }
+  /* phone in landscape: short screen, so the action bar sticks to the bottom too */
+  @media (pointer:coarse) and (max-height:520px){
+    .factions{position:sticky;bottom:0;background:var(--paper);padding:8px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:3;margin-bottom:-10px}
+    .tabs .tab{padding-top:9px;padding-bottom:8px}
   }
 
   @media (prefers-reduced-motion:reduce){
@@ -1100,9 +1130,17 @@
     <details><summary>What are house rules?</summary><p>Rules our group plays with that aren't in the official game. On the <a href="#rules">📖 Rules</a> page they're marked with a <span class="htag">House rule</span> tag. Right now there's one: you can't ally with the same person more than once a game, <i>unless no one else will ally with you</i>.</p></details>
     <details><summary>Is anything changing? (Poor Lotus…)</summary><p>Yes. The Lotus Clan has had a rough time at our table (see its record in <b>The Great Clans</b> on the <a href="#stats">Stats</a> page), so we're working on a house rule to make it less of a punishment to play. Once the group agrees on one, it'll be added to the Rules page with a House rule tag. Have an idea for the fix? <a href="https://github.com/TomFilbey/rising-sun/issues/new?title=Lotus%20house%20rule%20idea&amp;body=%2A%2AMy%20idea%20for%20a%20Lotus%20house%20rule%3A%2A%2A%0A%0A%0A%2A%2AWhy%20it%20would%20help%3A%2A%2A%0A&amp;labels=enhancement" target="_blank" rel="noopener">Suggest a Lotus house rule on GitHub</a>.</p></details>
 
+    <h3 class="serif">The app</h3>
+    <details id="faqApp"><summary>Can I install it as an app?</summary><p>Yes. It installs straight from the browser, with no app store. You get a home-screen icon, it opens full-screen, and it works without a connection.</p>
+      <p id="faqInstallRow" hidden><button type="button" class="primary sm" id="faqInstall">📲 Install the app</button></p>
+      <p id="faqInstalled" hidden>✔ You're using the installed app.</p>
+      <p><b>Android (Chrome):</b> tap <b>⋮</b> → <b>Add to Home screen</b> or <b>Install app</b>.<br><b>iPhone or iPad (Safari):</b> tap <b>Share</b> → <b>Add to Home Screen</b>.<br><b>Computer (Chrome or Edge):</b> click the install icon at the right end of the address bar.</p></details>
+    <details><summary>Does it work offline?</summary><p>Mostly. The app keeps a copy of the page and of the last battles it read from the Google Sheet, so the stats open anywhere and a banner says how old they are. Battles you record offline are kept on your phone; when you're back online, open the app and press <b>⬆ Save to sheet</b>.</p></details>
+    <details><summary>How does it update?</summary><p>On its own. Every time it opens with a connection it loads the latest version and battles. If something looks old, close the app and open it again.</p></details>
+
     <h3 class="serif">Your data</h3>
     <details><summary>Is the Google Sheet public?</summary><p>No. The sheet is shared with no one; this page only talks to a small script inside it. Anyone with the page can read the battles (the stats are public anyway), but saving needs the passphrase.</p></details>
-    <details><summary>What does the page keep in my browser?</summary><p>Battles you haven't saved to the sheet yet, the passphrase once you've entered it, and your Night and Petals choices. Nothing is sent anywhere except to the group's sheet. <b>Ledger → Data → 🗑 Clear data → Reset this browser</b> wipes it.</p></details>
+    <details><summary>What does the page keep in my browser?</summary><p>Battles you haven't saved to the sheet yet, the passphrase once you've entered it, your Night and Petals choices, and a copy of the battles for when you're offline. Nothing is sent anywhere except to the group's sheet. <b>Ledger → Data → 🗑 Clear data → Reset this browser</b> wipes it.</p></details>
     <details><summary>Can I download the battles?</summary><p>Yes, from <b>Ledger → Data</b>: <b>⬇ Download battles.json</b> (every battle, in the page's own format), <b>📊 Export spreadsheet</b> (opens in Excel or Google Sheets) or <b>📋 Copy all as text</b> for the group chat.</p></details>
     <details><summary>Can I use this for my own group?</summary><p>For a quick try, choose <b>Start fresh with my own battles</b> in the welcome prompt: an empty scoreboard kept in your browser only. If your group already has its own sheet (set up with the same script), choose <b>Connect your own sheet</b> and paste its link. For a permanent site, copy the <a href="https://github.com/TomFilbey/rising-sun" target="_blank" rel="noopener">GitHub repo</a> and follow the <a href="https://github.com/TomFilbey/rising-sun#google-sheet" target="_blank" rel="noopener">Google Sheet setup steps</a> to give your group its own sheet.</p>
       <p><button type="button" class="ghost" id="faqIntro">Show the welcome prompt again</button></p></details>
@@ -1140,7 +1178,9 @@ const escHtml = s => String(s??"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;
 // A sheet is connected in this browser (Data menu → Google Sheet), or for everyone through data/sheet.json.
 // The page talks to a small script inside the sheet (google-sheet/Code.gs), never to the sheet itself.
 const SHEET_CONN = "rs-sheet", SHEET_PASS = "rs-sheet-key";
-const SHEET = { url:"", shared:false, active:false, version:"", error:"", warnings:[] };
+const SHEET = { url:"", shared:false, active:false, version:"", error:"", warnings:[], offline:0 };
+// the last battles read from the sheet, shown when the app is opened without a connection
+const SHEET_CACHE = "rs-sheet-cache";
 // Our group's sheet, used by everyone unless data/sheet.json says otherwise (a copy of this site for
 // another group can point it at their own sheet, or set "url" to "" to use battles.json only).
 const GROUP_SHEET = "https://script.google.com/macros/s/AKfycbzxg_HzfFAX3jZbWb6yI_UdX2MjIp4AgNiBZIIrXcEoJwyc8_S-63l_Wms0fH7JrISu/exec";
@@ -1170,8 +1210,16 @@ async function sheetCall(url, body, ms=20000){
 }
 if(SHEET.url){
   const res = await sheetCall(SHEET.url, { action:"read", key:sheetPass() });
-  if(res.ok && isBattleList(res.games)){ BUILTIN_GAMES = res.games; SHEET.active = true; SHEET.version = String(res.version||""); SHEET.warnings = Array.isArray(res.warnings) ? res.warnings : []; }
-  else SHEET.error = res.message || "The sheet didn't answer.";
+  if(res.ok && isBattleList(res.games)){
+    BUILTIN_GAMES = res.games; SHEET.active = true; SHEET.version = String(res.version||""); SHEET.warnings = Array.isArray(res.warnings) ? res.warnings : [];
+    try{ localStorage.setItem(SHEET_CACHE, JSON.stringify({ url:SHEET.url, at:Date.now(), games:res.games })); }catch(e){}
+  }else{
+    SHEET.error = res.message || "The sheet didn't answer.";
+    if(res.error==="network") try{
+      const c = JSON.parse(localStorage.getItem(SHEET_CACHE)||"null");
+      if(c && c.url===SHEET.url && isBattleList(c.games)){ BUILTIN_GAMES = c.games; SHEET.offline = c.at || 1; }
+    }catch(e){}
+  }
 }
 if(!BUILTIN_GAMES) try{
   const r = await fetch(DATA_FILE, { cache:"no-cache" });
@@ -1254,7 +1302,7 @@ function loadWorking(){
   return null;
 }
 // returns false when the browser has no room left
-function saveWorking(games){ try{ localStorage.setItem(WORK_KEY, JSON.stringify({ base:BASE, sheet:SHEET.active, games:games.map(cleanBattle) })); return true; }catch(e){ return false; } }
+function saveWorking(games){ try{ localStorage.setItem(WORK_KEY, JSON.stringify({ base:BASE, sheet:SHEET.active || !!SHEET.offline, games:games.map(cleanBattle) })); return true; }catch(e){ return false; } }
 // Save a new list of battles. Always kept in this browser first; with a sheet connected it's then written to
 // the sheet (and the local copy cleared once that works). If the sheet write fails, the edits stay here and
 // the yellow banner offers "Save to sheet" again.
@@ -1398,6 +1446,15 @@ function chip(k){
    CLAN MONS (original simple emblems)
    ========================================================= */
 const CLAN_COLORS = { Fox:"#d9641e", Sun:"#c8102e", Lotus:"#c25a9a", Koi:"#e0752d", Turtle:"#2f8f5b", Bonsai:"#4f7a2a", Moon:"#3f5fae", Dragonfly:"#2a8fb0" };
+// Each clan can only be played once per battle: hide clans another warlord already picked from the other dropdowns.
+// (hidden for most browsers, disabled as well because iPhone dropdowns ignore hidden options)
+function lockClans(selects){
+  selects=[...selects];
+  selects.forEach(sel=>{
+    const taken=new Set(selects.filter(o=>o!==sel && o.value).map(o=>o.value));
+    [...sel.options].forEach(opt=>{ if(!opt.value) return; const t=taken.has(opt.value); opt.hidden=t; opt.disabled=t; });
+  });
+}
 function mon(clan, size=56){
   const c = CLAN_COLORS[clan] || "#8a8279";
   const inner = {
@@ -2365,6 +2422,7 @@ renderHonor();
   let themeReady=false;   // the first apply() is the page load, which already animates the sky
   function apply(t){
     document.documentElement.dataset.theme=t;
+    document.querySelector('meta[name="theme-color"]').content = t==="night" ? "#12100e" : "#f3e9d2";   // the app's title bar
     btn.textContent = t==="night" ? "☀️ Day" : "🌙 Night";
     paintSeries(); renderLegend(); eloChart();
     // replay the sky: the sun rises again on switching to day, the moon on switching to night
@@ -2380,8 +2438,8 @@ renderHonor();
    ========================================================= */
 (function(){
   const form=document.getElementById("battleForm"), rowsEl=document.getElementById("pRows"), msg=document.getElementById("formMsg");
-  const CLANS=Object.keys(CLAN_COLORS);
-  const KAMI=Object.keys(KAMI_INFO);
+  const CLANS=Object.keys(CLAN_COLORS).sort();   // alphabetical in the dropdowns
+  const KAMI=Object.keys(KAMI_INFO).sort();
   const MONSTERS=["Monster pack","Lucky Monsters","S&M Monsters"];
   const CARDSETS=["Standard","Foreign Gods","Seven Gods pack","Kami (mountain)","Teapot","Gate","Arrow","Horse","Stamped"];
   const knownNames=[...new Set(Object.keys(P))].sort();
@@ -2390,24 +2448,27 @@ renderHonor();
   // shared suggestion lists
   form.insertAdjacentHTML("beforeend",
     `<datalist id="nameList">${knownNames.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`+
-    `<datalist id="kamiList">${KAMI.map(k=>`<option value="${k}">`).join("")}</datalist>`);
+    [1,2,3,4].map(i=>`<datalist id="kamiList${i}"></datalist>`).join(""));
 
   function addRow(v={}){
     const r=document.createElement("div"); r.className="prow";
     r.innerHTML=`<span class="pn"></span>
-      <input type="text" name="pname" list="nameList" placeholder="Name" autocomplete="off" value="${esc(v.name||"")}" aria-label="Name">
-      <input type="number" name="pscore" placeholder="Points" min="0" max="300" step="1" inputmode="numeric" value="${v.score??""}" aria-label="Points">
+      <input type="text" name="pname" list="nameList" placeholder="Name" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(v.name||"")}" aria-label="Name">
+      <input type="number" name="pscore" placeholder="Points" min="0" max="300" step="1" inputmode="numeric" enterkeyhint="next" value="${v.score??""}" aria-label="Points">
       <select name="pclan" aria-label="Clan"><option value="">Clan…</option>${CLANS.map(c=>`<option ${v.clan===c?"selected":""}>${c}</option>`).join("")}</select>
       <span class="bstep"><button type="button" class="bm" aria-label="One fewer betrayal" title="Undo one">−</button><button type="button" class="bt" data-n="0" title="Tap each time they play the Betray Mandate" aria-label="Betrayals: 0">🗡 0</button></span>
       <button type="button" class="rm" title="Remove this warlord" aria-label="Remove">✕</button>`;
-    r.querySelector(".rm").onclick=()=>{ if(rowsEl.children.length>3){ r.remove(); renumber(); } };
+    r.querySelector(".rm").onclick=()=>{ if(rowsEl.children.length>3){ r.remove(); renumber(); relock(); } };
     // betrayal tap counter: tap 🗡 to add one, − to take one back
     const bt=r.querySelector(".bt"), setB=n=>{ n=Math.max(0,Math.min(20,n)); bt.dataset.n=n; bt.textContent=`🗡 ${n}`; bt.classList.toggle("on",n>0); bt.setAttribute("aria-label",`Betrayals: ${n}`); };
     bt.onclick=()=>{ setB(+bt.dataset.n+1); bt.classList.remove("pop"); void bt.offsetWidth; bt.classList.add("pop"); };
     r.querySelector(".bm").onclick=()=>setB(+bt.dataset.n-1);
     r.querySelector('[name=pscore]').addEventListener("input",renumber);
-    rowsEl.appendChild(r); renumber();
+    const clanSel=r.querySelector('[name=pclan]'), tint=()=>r.style.setProperty("--cc", CLAN_COLORS[clanSel.value]||"var(--line)");
+    clanSel.addEventListener("change",()=>{ tint(); relock(); }); tint();
+    rowsEl.appendChild(r); renumber(); relock();
   }
+  const relock=()=>lockClans(rowsEl.querySelectorAll("[name=pclan]"));
   // show the current leader as the scores go in
   function renumber(){
     const rows=[...rowsEl.children], sc=rows.map(r=>parseFloat(r.querySelector('[name=pscore]').value));
@@ -2417,7 +2478,22 @@ renderHonor();
   }
   document.getElementById("addRow").onclick=()=>{ if(rowsEl.children.length<6) addRow(); };
 
-  document.getElementById("kamiInputs").innerHTML=[1,2,3,4].map(i=>`<input type="text" name="kami" list="kamiList" placeholder="Kami ${i}" autocomplete="off" aria-label="Kami ${i}">`).join("");
+  document.getElementById("kamiInputs").innerHTML=[1,2,3,4].map(i=>`<input type="text" name="kami" list="kamiList${i}" placeholder="Kami ${i}" autocomplete="off" aria-label="Kami ${i}">`).join("");
+  {
+    // each box has its own suggestion list, leaving out the Kami typed in the other boxes. A list is only
+    // rebuilt while someone types in a different box: changing the list of the box being opened would close it.
+    const box=document.getElementById("kamiInputs"), inputs=[...box.querySelectorAll("[name=kami]")];
+    const refresh=typing=>inputs.forEach(me=>{
+      if(me===typing || !me.list) return;              // never touch the list that's open
+      const used=new Set(inputs.filter(i=>i!==me).map(i=>i.value.trim().toLowerCase()).filter(Boolean));
+      const keep=KAMI.filter(k=>!used.has(k.toLowerCase())), key=keep.join("|");
+      if(me.list.dataset.k===key) return;                // unchanged: leave it alone
+      me.list.dataset.k=key; me.list.innerHTML=keep.map(k=>`<option value="${k}">`).join("");
+    });
+    box.addEventListener("input",e=>refresh(e.target));
+    form.addEventListener("reset",()=>setTimeout(refresh,0));
+    refresh();
+  }
   const checks=(id,list,name)=>document.getElementById(id).innerHTML=list.map(c=>`<label><input type="checkbox" name="${name}" value="${esc(c)}">${esc(c)}</label>`).join("");
   checks("monsterChecks",MONSTERS,"monster"); checks("cardChecks",CARDSETS,"cardset");
 
@@ -2558,7 +2634,7 @@ function openClearBox(){
       if(!b) return;
       if(b.dataset.clear==="reset"){
         if(!confirm("Throw away every battle and edit saved only in this browser? This can't be undone.")) return;
-        clearWorking(); localStorage.removeItem(PICKED_KEY); localStorage.removeItem(OWN_KEY); location.reload();
+        clearWorking(); localStorage.removeItem(PICKED_KEY); localStorage.removeItem(OWN_KEY); localStorage.removeItem(SHEET_CACHE); location.reload();
       }
       if(b.dataset.clear==="fresh"){
         if(!confirm(SHEET.active ? `Remove all ${GAMES.length} battles from the Google Sheet? Everyone will see an empty page. Download battles.json first if you want a copy.` : `Remove all ${GAMES.length} battles? You can still press Undo all in the yellow banner until you download battles.json.`)) return;
@@ -2657,7 +2733,13 @@ function loadBackup(file, onError){
   const localOnly=sessionStorage.getItem("rs-sheet-local")==="1"; sessionStorage.removeItem("rs-sheet-local");
   const conflict=STALE || sessionStorage.getItem("rs-sheet-conflict")==="1";
   // a sheet is set up but couldn't be loaded: say so, and that the backup copy is showing
-  if(SHEET.url && !SHEET.active){
+  const when = SHEET.offline ? new Date(SHEET.offline).toLocaleString([], { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" }) : "";
+  if(SHEET.offline){
+    const note=document.createElement("div"); note.className="pending warnbar"; note.setAttribute("role","status");
+    note.innerHTML=`<span>📴 <b>Offline:</b> showing the Google Sheet as of ${escHtml(when)}. New battles are kept in this browser until you're back online.</span><span class="pb"><button type="button" class="ghost" id="offRetry">↻ Try again</button></span>`;
+    bar.before(note); note.querySelector("#offRetry").onclick=()=>location.reload();
+  }
+  else if(SHEET.url && !SHEET.active){
     const note=document.createElement("div"); note.className="pending warnbar"; note.setAttribute("role","status");
     note.innerHTML=`<span>⚠ <b>Couldn't load the Google Sheet:</b> ${escHtml(SHEET.error)} Showing the copy from <code>battles.json</code> instead; new battles are kept in this browser.</span><span class="pb"><button type="button" class="ghost" data-open-sheet>Google Sheet settings</button></span>`;
     bar.before(note);
@@ -2677,6 +2759,14 @@ function loadBackup(file, onError){
       location.reload();
     };
     document.getElementById("pbUndo").onclick=()=>{ if(confirm("Throw away the changes that aren't in the Google Sheet? This can't be undone.")){ clearWorking(); sessionStorage.removeItem("rs-sheet-conflict"); location.reload(); } };
+    return;
+  }
+  if(SHEET.offline){
+    bar.hidden=false;
+    bar.innerHTML=`<span>✎ <b>Saved in this browser only.</b> When you're back online, open the page again and press <b>⬆ Save to sheet</b> to share ${GAMES.filter(g=>g.saved).length>1?"them":"it"}.</span>
+      <span class="pb"><button type="button" class="ghost" id="pbDl">⬇ battles.json</button><button type="button" class="ghost" id="pbUndo">Undo all</button></span>`;
+    document.getElementById("pbDl").onclick=()=>downloadDataFile();
+    document.getElementById("pbUndo").onclick=()=>{ if(confirm("Throw away the changes that aren't in the Google Sheet? This can't be undone.")){ clearWorking(); location.reload(); } };
     return;
   }
   const builtinKeys=new Set(BUILTIN_GAMES.map(g=>JSON.stringify(cleanBattle(g))));
@@ -2702,6 +2792,7 @@ function loadBackup(file, onError){
     const h=location.hash.slice(1), scr=SCREENS.includes(h)?h:"stats";
     document.querySelectorAll(".screen").forEach(s=>s.hidden = s.dataset.screen!==scr);
     hero.hidden = scr!=="stats";
+    document.body.dataset.screen = scr;
     document.querySelectorAll(".tabs .tab").forEach(t=>t.classList.toggle("on", t.dataset.tab===scr));
     document.title = {stats:"Rising Sun — The Scroll of Honor", record:"Record a Battle — Rising Sun", ledger:"The Ledger — Rising Sun", rules:"Quick Rules — Rising Sun", faq:"FAQ — Rising Sun"}[scr];
     if(scr==="stats") redrawBars();   // charts drawn while hidden had no width to measure
@@ -2710,6 +2801,17 @@ function loadBackup(file, onError){
   }
   // rules tab: Kami favors come from the same data as the tooltips
   document.getElementById("rulesKami").innerHTML=Object.entries(KAMI_INFO).map(([k,v])=>`<li><b>${k}:</b> ${v.effect}</li>`).join("");
+  // the installable app (manifest.webmanifest + sw.js). Service workers need https or localhost.
+  if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+  {
+    const row=document.getElementById("faqInstallRow"), done=document.getElementById("faqInstalled");
+    const standalone=matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
+    done.hidden=!standalone;
+    let ask=null;
+    addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); ask=e; row.hidden=false; });
+    addEventListener("appinstalled",()=>{ ask=null; row.hidden=true; toast("✔ Installed. Look for Rising Sun on your home screen."); });
+    document.getElementById("faqInstall").onclick=async ()=>{ if(!ask) return; ask.prompt(); await ask.userChoice; ask=null; row.hidden=true; };
+  }
   document.getElementById("faqIntro").onclick=()=>{ localStorage.removeItem("rs-intro-done"); location.hash="stats"; location.reload(); };
   addEventListener("hashchange",route); route();
   // phones: redraw bar charts at the new width after rotating or resizing
@@ -2724,7 +2826,7 @@ function loadBackup(file, onError){
   const table=document.getElementById("ledgerTable"), msg=document.getElementById("ledgerMsg");
   const saveBtn=document.getElementById("ledgerSave"), discardBtn=document.getElementById("ledgerDiscard"), editBox=document.getElementById("ledgerEdit");
   const filterEl=document.getElementById("ledgerFilter");
-  const CLANS=Object.keys(CLAN_COLORS);
+  const CLANS=Object.keys(CLAN_COLORS).sort();   // alphabetical in the dropdowns
   const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   let draft=GAMES.map(cleanBattle), dirty=false;
 
@@ -2761,7 +2863,8 @@ function loadBackup(file, onError){
       h+=`</tbody>`;
     });
     table.innerHTML=h;
-    document.getElementById("ledgerCount").textContent = `${shown} of ${draft.length} battles · ${rowsShown} results${SHEET.active?" · from the Google Sheet":""}`;
+    table.querySelectorAll("tbody").forEach(tb=>lockClans(tb.querySelectorAll('[data-f=clan]')));
+    document.getElementById("ledgerCount").textContent = `${shown} of ${draft.length} battles · ${rowsShown} results${SHEET.active?" · from the Google Sheet":SHEET.offline?" · from the Google Sheet (saved copy, offline)":""}`;
   }
 
   function setDirty(){ dirty=true; editBox.hidden=false; msg.className="fmsg"; msg.textContent="Unsaved edits. Press Save changes to apply them."; }
@@ -2778,7 +2881,7 @@ function loadBackup(file, onError){
       if(!b.results.length) b.results.push(["",null,null]);
       const r=b.results[+tr.dataset.r];
       if(f==="name") r[0]=el.value;
-      if(f==="clan") r[2]=el.value||null;
+      if(f==="clan"){ r[2]=el.value||null; lockClans(tb.querySelectorAll('[data-f=clan]')); }
       if(f==="score") r[1]=el.value.trim()===""?null:Number(el.value);
       if(f==="betray"){ if(el.value.trim()==="") r.length=Math.min(r.length,3); else r[3]=Number(el.value); }
     }

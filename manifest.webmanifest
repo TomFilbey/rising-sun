@@ -1,0 +1,18 @@
+{
+  "name": "Rising Sun · Scroll of Honor",
+  "short_name": "Rising Sun",
+  "description": "Our Rising Sun game nights: ratings, ranks, awards and every battle.",
+  "id": "./",
+  "start_url": "./#stats",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3e9d2",
+  "theme_color": "#f3e9d2",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

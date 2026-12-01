@@ -5,7 +5,7 @@ head-to-head records, a battle replay, and more. Ratings use a simplified **True
 only, shown as μ − 2σ). The page (`index.html`) runs entirely in the browser, with no server or account
 needed.
 
-**Live page:** https://tomfilbey.github.io/rising-sun/
+**Live page:** https://tomfilbey.github.io/rising-sun/ (installable as an app, see [Installing it as an app](#installing-it-as-an-app))
 
 The page's **❓ FAQ** tab explains the site for players (ratings, recording battles, the passphrase,
 what's kept in the browser). This README is the technical side.
@@ -129,6 +129,30 @@ after that), or run a local preview:
 ```
 node tools/serve.mjs                # then open http://localhost:8080
 ```
+
+## Installing it as an app
+
+The site is a Progressive Web App, so it installs straight from the browser with no app store. On
+Android (Chrome), tap **⋮ → Add to Home screen / Install app**. On iPhone (Safari), tap **Share → Add
+to Home Screen**. On a computer (Chrome or Edge), click the install icon in the address bar. The **❓ FAQ → The
+app** section says the same for players, with an **📲 Install the app** button where the browser
+supports one.
+
+| File | What it does |
+|---|---|
+| [`manifest.webmanifest`](manifest.webmanifest) | The app's name, icons and colors. |
+| [`sw.js`](sw.js) | The service worker. Network first: every open loads the latest page and battles; the saved copy is used only offline or after 4 seconds of no answer. It never touches the Google Sheet. If you change its file list, bump `VERSION`. |
+| [`icons/`](icons/) | `icon.svg` (also the browser tab icon) and the PNG sizes Android and iPhone need. |
+
+**Offline:** the page also keeps the last battles it read from the sheet (`rs-sheet-cache` in
+localStorage). Opened without a connection, it shows those with a "📴 Offline" banner. Battles
+recorded offline stay in the browser, and when it's back online the yellow banner offers **⬆ Save to
+sheet** (and asks first if someone else changed the sheet meanwhile).
+
+**Testing on a computer:** run `node tools/serve.mjs` and open http://localhost:8080 (service workers
+need `localhost` or https, not a file). In DevTools → **Application**: *Manifest* shows install
+problems, *Service workers* has **Offline** and **Update on reload**, and *Storage → Clear site data*
+resets everything. The localhost copy keeps its own browser storage, separate from the live site's.
 
 ## Checking the data
 
