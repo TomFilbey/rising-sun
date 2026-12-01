@@ -2448,7 +2448,7 @@ renderHonor();
   // shared suggestion lists
   form.insertAdjacentHTML("beforeend",
     `<datalist id="nameList">${knownNames.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`+
-    `<datalist id="kamiList">${KAMI.map(k=>`<option value="${k}">`).join("")}</datalist>`);
+    [1,2,3,4].map(i=>`<datalist id="kamiList${i}"></datalist>`).join(""));
 
   function addRow(v={}){
     const r=document.createElement("div"); r.className="prow";
@@ -2478,12 +2478,19 @@ renderHonor();
   }
   document.getElementById("addRow").onclick=()=>{ if(rowsEl.children.length<6) addRow(); };
 
-  document.getElementById("kamiInputs").innerHTML=[1,2,3,4].map(i=>`<input type="text" name="kami" list="kamiList" placeholder="Kami ${i}" autocomplete="off" aria-label="Kami ${i}">`).join("");
+  document.getElementById("kamiInputs").innerHTML=[1,2,3,4].map(i=>`<input type="text" name="kami" list="kamiList${i}" placeholder="Kami ${i}" autocomplete="off" aria-label="Kami ${i}">`).join("");
   {
-    const box=document.getElementById("kamiInputs"), list=document.getElementById("kamiList");
-    const refresh=me=>{ const used=new Set([...box.querySelectorAll("[name=kami]")].filter(i=>i!==me).map(i=>i.value.trim().toLowerCase()).filter(Boolean));
-      list.innerHTML=KAMI.filter(k=>!used.has(k.toLowerCase())).map(k=>`<option value="${k}">`).join(""); };
-    box.addEventListener("focusin",e=>{ if(e.target.name==="kami") refresh(e.target); });
+    // each box has its own suggestion list, leaving out the Kami typed in the other boxes. A list is only
+    // rebuilt while someone types in a different box: changing the list of the box being opened would close it.
+    const box=document.getElementById("kamiInputs"), inputs=[...box.querySelectorAll("[name=kami]")];
+    const refresh=()=>inputs.forEach(me=>{
+      const used=new Set(inputs.filter(i=>i!==me).map(i=>i.value.trim().toLowerCase()).filter(Boolean));
+      const html=KAMI.filter(k=>!used.has(k.toLowerCase())).map(k=>`<option value="${k}">`).join("");
+      const list=me.list; if(list && list.innerHTML!==html) list.innerHTML=html;
+    });
+    box.addEventListener("input",refresh);
+    form.addEventListener("reset",()=>setTimeout(refresh,0));
+    refresh();
   }
   const checks=(id,list,name)=>document.getElementById(id).innerHTML=list.map(c=>`<label><input type="checkbox" name="${name}" value="${esc(c)}">${esc(c)}</label>`).join("");
   checks("monsterChecks",MONSTERS,"monster"); checks("cardChecks",CARDSETS,"cardset");
