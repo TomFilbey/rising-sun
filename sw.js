@@ -4,8 +4,12 @@
 // on the next open. The saved copy is used only when the network fails or takes too long.
 // The Google Sheet is never touched here; the page keeps its own copy of the last sheet it read.
 //
+// This site shares tomfilbey.github.io (and so its Cache Storage) with other apps, such as the Scythe
+// app. Only caches named "rs-…" belong to this app; never delete anything else.
+//
 // Changed the list of files below? Bump VERSION so old copies are cleared.
-const VERSION = "rs-v1";
+const PREFIX = "rs-";
+const VERSION = PREFIX + "v1";
 const CORE = [
   "./",
   "index.html",
@@ -25,7 +29,7 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== VERSION).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
